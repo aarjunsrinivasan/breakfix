@@ -1,0 +1,67 @@
+name: Agent evals
+
+# Boots the full stack and runs the scenario suite (manual trigger only).
+#   scripted : reference fixes, validates the harness end-to-end (free)
+#   noop     : do-nothing baseline, must fail every scenario (free)
+#   live     : real Claude agents, needs the ANTHROPIC_API_KEY secret (spends credits)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Responder"
+        type: choice
+        options: [scripted, noop, live]
+        default: scripted
+      scenario:
+        description: "Single scenario id (blank = all)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANTHROPIC_API_KEY: ${{ inputs.mode == 'live' && secrets.ANTHROPIC_API_KEY || '' }}
+      BREAKFIX_MAX_BUDGET_USD: "3"
+      # passed through env, never interpolated into the script (no injection)
+      MODE: ${{ inputs.mode }}
+      SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync
+
+      - name: Start stack
+        run: |
+          nohup uv run breakfix up > stack.log 2>&1 &
+          echo $! > stack.pid
+          for i in $(seq 1 60); do uv run breakfix status > /dev/null && break; sleep 1; done
+          uv run breakfix status
+
+      - name: Run evals
+        run: |
+          args=(--mode "$MODE")
+          [ "$MODE" = noop ] && args+=(--expect-fail)
+          [ -n "$SCENARIO" ] && args+=(-s "$SCENARIO")
+          uv run breakfix eval "${args[@]}"
+
+      - name: Stop stack
+        if: always()
+        run: kill -INT "$(cat stack.pid)" 2>/dev/null || true
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-eval-reports
+          path: |
+            var/runs/*/report.*
+            var/runs/*/events.jsonl
+            var/reports/
+            stack.log
