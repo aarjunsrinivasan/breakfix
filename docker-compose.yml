@@ -1,0 +1,57 @@
+# Containerised stack. Live agent runs need ANTHROPIC_API_KEY.
+#   docker compose up --build
+#   docker compose exec harness-api breakfix eval --mode scripted
+# Ports are bound to localhost only. Set BREAKFIX_API_TOKEN before exposing anything.
+x-common: &common
+  build: .
+  volumes: [breakfix-var:/app/var]
+  environment: &env
+    BREAKFIX_VAR_DIR: /app/var
+    BREAKFIX_PACK: sap_p2p
+    BREAKFIX_IDP_URL: http://sap-mock:8200
+    BREAKFIX_SAP_BACKEND_URL: http://sap-mock:8200
+    BREAKFIX_SAP_APP_URL: http://portal-bff:8100
+    BREAKFIX_AGENT_URL_SAP_DEBUGGER: http://sap-debugger:9101
+    BREAKFIX_AGENT_URL_TEST_VERIFIER: http://test-verifier:9102
+    BREAKFIX_API_TOKEN: ${BREAKFIX_API_TOKEN:-}
+    BFF_SAP_BASE_URL: http://sap-mock:8200
+    BFF_ENABLE_TEST_HOOKS: "true"
+
+x-agent: &agent
+  <<: *common
+  environment:
+    <<: *env
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+services:
+  sap-mock:
+    <<: *common
+    command: uvicorn breakfix.packs.sap_p2p.sap_mock.app:create_app --factory --host 0.0.0.0 --port 8200
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8200/health').raise_for_status()"]
+      interval: 5s
+
+  portal-bff:
+    <<: *common
+    command: uvicorn breakfix.packs.sap_p2p.portal_bff.app:create_app --factory --host 0.0.0.0 --port 8100
+    ports: ["127.0.0.1:8100:8100"]
+    depends_on: { sap-mock: { condition: service_healthy } }
+
+  sap-debugger:
+    <<: *agent
+    command: python -m breakfix.agents.a2a_server --agent sap-debugger --host 0.0.0.0 --port 9101
+    depends_on: { sap-mock: { condition: service_healthy } }
+
+  test-verifier:
+    <<: *agent
+    command: python -m breakfix.agents.a2a_server --agent test-verifier --host 0.0.0.0 --port 9102
+    depends_on: { sap-mock: { condition: service_healthy } }
+
+  harness-api:
+    <<: *agent
+    command: uvicorn breakfix.api:create_app --factory --host 0.0.0.0 --port 8300
+    ports: ["127.0.0.1:8300:8300"]
+    depends_on: [portal-bff, sap-debugger, test-verifier]
+
+volumes:
+  breakfix-var:

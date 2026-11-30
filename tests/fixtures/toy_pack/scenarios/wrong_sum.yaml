@@ -1,0 +1,10 @@
+id: wrong_sum
+title: Sums are wrong
+severity: P3
+faults: []
+trigger:
+  - {method: GET, path: /add, expect_status: 200, symptom: true}
+report: "2 + 2 is not 4. Ref {correlation_id}."
+expected: {category: arithmetic, component: calc, evidence_keywords: [minus]}
+acceptance: test_wrong_sum.py
+reference_fix: wrong_sum.patch

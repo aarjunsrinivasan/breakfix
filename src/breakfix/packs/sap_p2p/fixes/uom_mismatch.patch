@@ -1,0 +1,58 @@
+diff --git a/portal_bff/app.py b/portal_bff/app.py
+--- a/portal_bff/app.py	2026-11-30 13:02:48
++++ b/portal_bff/app.py	2026-11-30 13:03:24
+@@ -97,7 +97,9 @@
+         items = await client.list_purchase_order_items(po)
+         receipts = await client.list_goods_receipts(po)
+         invoices = await client.list_invoice_items(po)
+-        result = three_way_match(header, items, receipts, invoices)
++        materials = sorted({r["Material"] for r in items})
++        uoms = [u for m in materials for u in await client.list_units_of_measure(m)]
++        result = three_way_match(header, items, receipts, invoices, uoms)
+         log.info(
+             "three_way_match_computed",
+             purchase_order=po,
+diff --git a/portal_bff/matching.py b/portal_bff/matching.py
+--- a/portal_bff/matching.py	2026-11-30 13:02:48
++++ b/portal_bff/matching.py	2026-11-30 13:02:34
+@@ -63,15 +63,39 @@
+     lines: list[LineResult]
+ 
+ 
++def _to_base_factor(uoms: list[Row], material: str, unit: str) -> float:
++    for u in uoms:
++        if u["Product"] == material and u["AlternativeUnit"] == unit:
++            return float(u["QuantityNumerator"]) / float(u["QuantityDenominator"])
++    raise ValueError(f"No conversion for {material} unit {unit}")
++
++
++def convert_quantity(
++    qty: float, material: str, from_unit: str, to_unit: str, uoms: list[Row]
++) -> float:
++    """Convert via the material's base unit using SAP alternative units of measure."""
++    if from_unit == to_unit:
++        return qty
++    base = qty * _to_base_factor(uoms, material, from_unit)
++    return base / _to_base_factor(uoms, material, to_unit)
++
++
+ def three_way_match(
+     po_header: Row,
+     po_items: list[Row],
+     goods_receipts: list[Row],
+     invoice_items: list[Row],
++    uoms: list[Row] | None = None,
+ ) -> MatchResult:
++    order_unit = {r["PurchaseOrderItem"]: r["PurchaseOrderQuantityUnit"] for r in po_items}
+     received: dict[str, float] = defaultdict(float)
+     for gr in goods_receipts:
+-        received[gr["PurchaseOrderItem"]] += float(gr["QuantityInEntryUnit"])
++        item = gr["PurchaseOrderItem"]
++        qty = float(gr["QuantityInEntryUnit"])
++        entry_unit = gr.get("EntryUnit") or order_unit.get(item)
++        if item in order_unit and entry_unit and entry_unit != order_unit[item]:
++            qty = convert_quantity(qty, gr["Material"], entry_unit, order_unit[item], uoms or [])
++        received[item] += qty
+ 
+     invoiced_qty: dict[str, float] = defaultdict(float)
+     invoiced_amt: dict[str, float] = defaultdict(float)

@@ -1,0 +1,13 @@
+.venv
+var
+dashboard/node_modules
+dashboard/dist
+**/__pycache__
+.ruff_cache
+.mypy_cache
+.pytest_cache
+.env
+.env.*
+.git
+demo
+tests

@@ -1,0 +1,8 @@
+version: 1
+agents:
+  calc-debugger:
+    description: Diagnoses calculator bugs.
+    transport: a2a
+    port: 9201
+    builtin_tools: [Read, Grep, Glob]
+    read_roots: ["{workspace}"]

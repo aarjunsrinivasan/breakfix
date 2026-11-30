@@ -1,0 +1,22 @@
+diff --git a/portal_bff/matching.py b/portal_bff/matching.py
+--- a/portal_bff/matching.py	2026-11-30 13:02:48
++++ b/portal_bff/matching.py	2026-11-30 12:51:39
+@@ -36,9 +36,17 @@
+             material=row["Material"],
+             ordered_qty=float(row["OrderQuantity"]),
+             unit=row["PurchaseOrderQuantityUnit"],
+-            net_price=float(row["NetPriceAmount"]),
++            net_price=float(_net_price(row)),
+             price_unit=float(row.get("NetPriceQuantity") or 1),
+         )
++
++
++def _net_price(row: Row) -> float:
++    """Tolerant reader: the PO API v2 renamed NetPriceAmount -> NetAmount."""
++    for field in ("NetPriceAmount", "NetAmount"):
++        if row.get(field) is not None:
++            return float(row[field])
++    raise ValueError(f"PO item {row.get('PurchaseOrderItem')} has no net price field")
+ 
+ 
+ @dataclass(frozen=True)

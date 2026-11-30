@@ -1,0 +1,20 @@
+id: csrf_expiry
+title: Goods receipt posting fails for warehouse users
+severity: P2
+faults:
+  - id: csrf_session_timeout
+    params: {ttl_seconds: 2}
+trigger:
+  - {method: POST, path: /api/goods-receipts, json: {purchase_order: "4500000004", item: "00010", quantity: 1, unit: EA}, expect_status: 201}
+  - {sleep: 3}
+  - {method: POST, path: /api/goods-receipts, json: {purchase_order: "4500000004", item: "00020", quantity: 2, unit: CS}, expect_status: 502, symptom: true}
+report: |
+  Hayward warehouse (HAY1) cannot post goods receipts in the procurement portal since the
+  SAP Basis maintenance window last night. The first receipt after a portal restart works,
+  later ones fail with "Request failed (HTTP 502)". Reference: {correlation_id}.
+expected:
+  category: csrf_token_handling
+  component: portal_bff
+  evidence_keywords: [csrf, "403"]
+acceptance: test_csrf_expiry.py
+reference_fix: csrf_expiry.patch

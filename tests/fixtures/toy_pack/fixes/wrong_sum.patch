@@ -1,0 +1,6 @@
+--- a/calc/__init__.py
++++ b/calc/__init__.py
+@@ -1,2 +1,2 @@
+ def add(a: int, b: int) -> int:
+-    return a - b
++    return a + b

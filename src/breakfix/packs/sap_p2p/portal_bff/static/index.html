@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Northwind Procurement Portal</title>
+<style>
+  :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
+  body { max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.45; }
+  h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+  .sub { color: GrayText; margin-top: 0; }
+  section { border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: .8rem; gap: .2rem; }
+  input, button { font: inherit; padding: .35rem .5rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: .75rem; font-size: .9rem; }
+  th, td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid color-mix(in srgb, CanvasText 10%, transparent); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .err { color: #b42318; } .ok { color: #067647; }
+  .corr { font-family: ui-monospace, monospace; font-size: .8rem; color: GrayText; }
+</style>
+</head>
+<body>
+<h1>Northwind Procurement Portal</h1>
+<p class="sub">Purchase-to-pay self service · backed by SAP S/4HANA</p>
+
+<section>
+  <h2>Three-way match</h2>
+  <form id="match"><label>Purchase order<input name="po" value="4500000001" /></label><button>Check</button></form>
+  <div id="match-out"></div>
+</section>
+
+<section>
+  <h2>Part availability</h2>
+  <form id="avail"><label>Material<input name="material" value="NM-LIDAR-360" /></label><label>Plant (optional)<input name="plant" /></label><button>Look up</button></form>
+  <div id="avail-out"></div>
+</section>
+
+<section>
+  <h2>Post goods receipt</h2>
+  <form id="gr">
+    <label>PO<input name="purchase_order" value="4500000004" /></label>
+    <label>Item<input name="item" value="00010" /></label>
+    <label>Quantity<input name="quantity" type="number" value="2" step="any" /></label>
+    <label>Unit<input name="unit" value="EA" /></label>
+    <button>Post</button>
+  </form>
+  <div id="gr-out"></div>
+</section>
+
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+async function call(method, url, body) {
+  const res = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const corr = res.headers.get("x-correlation-id");
+  let data = null; try { data = await res.json(); } catch {}
+  return { ok: res.ok, status: res.status, corr, data };
+}
+function fail(out, r) {
+  out.innerHTML = `<p class="err">Request failed (HTTP ${r.status}). Please report this reference to IT support:</p><p class="corr">${esc(r.corr)}</p>`;
+}
+document.getElementById("match").onsubmit = async (e) => {
+  e.preventDefault(); const out = document.getElementById("match-out");
+  const r = await call("GET", `/api/purchase-orders/${encodeURIComponent(e.target.po.value)}/three-way-match`);
+  if (!r.ok) return fail(out, r);
+  const d = r.data;
+  out.innerHTML = `<p>Status: <b class="${d.status === "MATCHED" ? "ok" : "err"}">${esc(d.status)}</b> · ${d.line_count} lines · supplier ${esc(d.supplier)} <span class="corr">${esc(r.corr)}</span></p>
+  <table><thead><tr><th>Item</th><th>Material</th><th>Unit</th><th>Ordered</th><th>Received</th><th>Invoiced</th><th>Status</th></tr></thead><tbody>
+  ${d.lines.map((l) => `<tr><td>${esc(l.item)}</td><td>${esc(l.material)}</td><td>${esc(l.unit)}</td><td class="num">${l.ordered_qty}</td><td class="num">${l.received_qty}</td><td class="num">${l.invoiced_qty}</td><td>${esc(l.status)}</td></tr>`).join("")}
+  </tbody></table>`;
+};
+document.getElementById("avail").onsubmit = async (e) => {
+  e.preventDefault(); const out = document.getElementById("avail-out");
+  const q = e.target.plant.value ? `?plant=${encodeURIComponent(e.target.plant.value)}` : "";
+  const r = await call("GET", `/api/parts/${encodeURIComponent(e.target.material.value)}/availability${q}`);
+  if (!r.ok) return fail(out, r);
+  out.innerHTML = `<p>${r.data.total_unrestricted} ${esc(r.data.unit)} unrestricted</p><table><tbody>${Object.entries(r.data.by_plant).map(([p, q]) => `<tr><td>${esc(p)}</td><td class="num">${q}</td></tr>`).join("")}</tbody></table>`;
+};
+document.getElementById("gr").onsubmit = async (e) => {
+  e.preventDefault(); const out = document.getElementById("gr-out"); const f = e.target;
+  const r = await call("POST", "/api/goods-receipts", { purchase_order: f.purchase_order.value, item: f.item.value, quantity: Number(f.quantity.value), unit: f.unit.value || null });
+  if (!r.ok) return fail(out, r);
+  out.innerHTML = `<p class="ok">Posted material document ${esc(r.data.material_document)}</p>`;
+};
+</script>
+</body>
+</html>

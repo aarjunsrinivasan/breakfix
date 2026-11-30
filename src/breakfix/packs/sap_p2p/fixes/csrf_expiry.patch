@@ -1,0 +1,59 @@
+diff --git a/portal_bff/ports.py b/portal_bff/ports.py
+--- a/portal_bff/ports.py	2026-11-30 13:02:48
++++ b/portal_bff/ports.py	2026-11-30 12:51:39
+@@ -20,6 +20,7 @@
+         self.code = code
+         self.message = message
+         self.service = service
++        self.csrf_required = False
+ 
+ 
+ class SapClient(Protocol):
+diff --git a/portal_bff/sap_adapter.py b/portal_bff/sap_adapter.py
+--- a/portal_bff/sap_adapter.py	2026-11-30 13:02:48
++++ b/portal_bff/sap_adapter.py	2026-11-30 13:02:33
+@@ -150,13 +150,27 @@
+         }
+         if unit:
+             payload["EntryUnit"] = unit
+-        resp = await self._request(
+-            "POST",
+-            "API_MATERIAL_DOCUMENT_SRV",
+-            "A_MaterialDocumentItem",
+-            json=payload,
+-            headers={"x-csrf-token": await self._csrf()},
+-        )
++        try:
++            resp = await self._request(
++                "POST",
++                "API_MATERIAL_DOCUMENT_SRV",
++                "A_MaterialDocumentItem",
++                json=payload,
++                headers={"x-csrf-token": await self._csrf()},
++            )
++        except SapError as exc:
++            if not exc.csrf_required:
++                raise
++            # Gateway session / CSRF token expired: fetch a fresh token and retry once.
++            log.info("csrf_token_refetch", reason="x-csrf-token: Required")
++            self._csrf_token = None
++            resp = await self._request(
++                "POST",
++                "API_MATERIAL_DOCUMENT_SRV",
++                "A_MaterialDocumentItem",
++                json=payload,
++                headers={"x-csrf-token": await self._csrf()},
++            )
+         return dict(resp.json())
+ 
+ 
+@@ -169,4 +183,8 @@
+     log.warning(
+         "sap_request_failed", service=service, status=resp.status_code, code=code, message=message
+     )
+-    return SapError(resp.status_code, code, message, service)
++    error = SapError(resp.status_code, code, message, service)
++    error.csrf_required = (
++        resp.status_code == 403 and resp.headers.get("x-csrf-token", "").lower() == "required"
++    )
++    return error

@@ -1,0 +1,23 @@
+diff --git a/portal_bff/sap_adapter.py b/portal_bff/sap_adapter.py
+--- a/portal_bff/sap_adapter.py	2026-11-30 13:02:48
++++ b/portal_bff/sap_adapter.py	2026-11-30 13:02:34
+@@ -88,8 +88,18 @@
+         return resp
+ 
+     async def _list(self, service: str, entity_set: str, filter_: str) -> list[Row]:
++        """Read a collection, following server-driven paging (@odata.nextLink)."""
+         resp = await self._request("GET", service, entity_set, params={"$filter": filter_})
+-        return list(resp.json()["value"])
++        body = resp.json()
++        rows = list(body["value"])
++        while next_link := body.get("@odata.nextLink"):
++            path, _, query = next_link.partition("?")
++            resource = path.rsplit("/", 1)[-1]
++            params = dict(httpx.QueryParams(query))
++            resp = await self._request("GET", service, resource, params=params)
++            body = resp.json()
++            rows.extend(body["value"])
++        return rows
+ 
+     # ------------------------------------------------------------------ queries
+     async def get_purchase_order(self, po: str) -> Row:

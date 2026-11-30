@@ -1,0 +1,41 @@
+# Specialist agents of the SAP procure-to-pay pack (merged over agents/core_agents.yaml).
+version: 1
+
+agents:
+  sap-debugger:
+    description: SAP integration debugger - correlates portal symptoms with SAP OData behaviour.
+    transport: a2a
+    port: 9101
+    builtin_tools: [Read, Grep, Glob]
+    mcp_tools:
+      sap_odata: ["*"]
+      observability: ["*"]
+    read_roots: ["{workspace}"]
+    skills:
+      - id: diagnose_integration_failure
+        name: Diagnose SAP integration failure
+        description: Root-cause a portal error from a correlation id using logs, traces, SAP metadata and data.
+        tags: [sap, odata, rca, observability]
+        examples: ["Users get HTTP 502 posting goods receipts, ref corr-123 - why?"]
+      - id: reconcile_document_flow
+        name: Reconcile P2P document flow
+        description: Compare PO, goods receipt and invoice data in SAP against what the portal shows.
+        tags: [sap, mm, p2p, three-way-match]
+
+  test-verifier:
+    description: Writes a regression test for the incident and runs regression + smoke suites against a patched workspace.
+    transport: a2a
+    port: 9102
+    builtin_tools: [Read, Grep, Glob, Write, Edit, Bash]
+    mcp_tools:
+      observability: [search_logs]
+    # verifier_kit holds the fault-simulation catalog. It is hidden from the diagnosing
+    # agents so they cannot shortcut diagnosis by reading the answer key.
+    read_roots: ["{workspace}", "{workspace}/../verifier_kit"]
+    write_roots: ["{workspace}/tests_regression"]
+    bash_allow: ["uv run pytest", "pytest", "python -m pytest"]
+    skills:
+      - id: verify_fix
+        name: Verify fix with regression test
+        description: Reproduce the incident as a failing test against the in-process stack, then verify the patched code passes it and the smoke suite.
+        tags: [testing, pytest, regression, release-gate]

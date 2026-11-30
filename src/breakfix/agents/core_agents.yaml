@@ -1,0 +1,30 @@
+# Core agent roles, shared by every pack. A pack's agents.yaml adds its specialists and may
+# override these entries. Every tool call is checked against this registry by the
+# PreToolUse hook (agents/policy.py).
+#
+#   builtin_tools : Claude Code built-in tools the agent may use
+#   mcp_tools     : {mcp_server: [tool, ...]}  ("*" = every tool of that server)
+#   read_roots    : path roots the agent may read ({workspace} = the per-run sandbox)
+#   write_roots   : path roots the agent may modify
+#   bash_allow    : allowed command prefixes for Bash (no chaining, redirection or expansion)
+#   a2a           : remote agents it may delegate to (empty = all A2A agents of the pack)
+#   {app_dir}     : the pack's app folder inside the workspace
+version: 1
+
+agents:
+  incident-commander:
+    description: Owns the incident end-to-end; delegates diagnosis and verification, submits the RCA.
+    transport: in-process
+    builtin_tools: [Read, Grep, Glob, Agent, Task]
+    mcp_tools:
+      incident: ["*"]
+      observability: [search_logs, find_traces, get_trace, list_error_spans]
+    read_roots: ["{workspace}"]
+    subagents: [code-fixer]
+
+  code-fixer:
+    description: Writes the minimal, production-quality fix in the sandbox copy of the app.
+    transport: subagent
+    builtin_tools: [Read, Grep, Glob, Edit, Write]
+    read_roots: ["{workspace}"]
+    write_roots: ["{workspace}/{app_dir}"]

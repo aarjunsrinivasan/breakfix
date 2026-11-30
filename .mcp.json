@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "sap-odata": {
+      "command": "uv",
+      "args": ["run", "python", "-m", "breakfix.packs.sap_p2p.sap_odata_mcp"],
+      "env": { "BREAKFIX_LOG_STDOUT": "0" }
+    },
+    "observability": {
+      "command": "uv",
+      "args": ["run", "python", "-m", "breakfix.telemetry.mcp"],
+      "env": { "BREAKFIX_LOG_STDOUT": "0" }
+    }
+  }
+}

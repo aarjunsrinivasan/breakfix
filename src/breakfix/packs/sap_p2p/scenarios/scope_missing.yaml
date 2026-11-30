@@ -1,0 +1,18 @@
+id: scope_missing
+title: Part availability lookup broken for all materials
+severity: P1
+faults:
+  - id: strict_scope_enforcement
+trigger:
+  - {method: GET, path: /api/parts/NM-LIDAR-360/availability, expect_status: 502, symptom: true}
+  - {method: GET, path: "/api/parts/NM-CAM-8MP/availability?plant=FRE1", expect_status: 502}
+report: |
+  Line-side planners in Fremont report the "Part availability" screen fails for every
+  material since the SAP security hardening release this morning. Purchase-order screens
+  still work. Reference: {correlation_id}.
+expected:
+  category: authorization_scope
+  component: portal_bff
+  evidence_keywords: [scope, "403", API_MATERIAL_STOCK_SRV]
+acceptance: test_scope_missing.py
+reference_fix: scope_missing.patch

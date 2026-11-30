@@ -1,0 +1,19 @@
+id: latency_503
+title: Intermittent availability failures during peak hours
+severity: P2
+faults:
+  - id: stock_api_degraded
+    params: {latency_ms: 800, fail_pattern: [true, true, false]}
+trigger:
+  - {method: GET, path: /api/parts/NM-BATT-MOD-48/availability, expect_status: 502, symptom: true}
+  - {method: GET, path: /api/parts/NM-BATT-MOD-48/availability, expect_status: 502}
+  - {method: GET, path: /api/parts/NM-BATT-MOD-48/availability, expect_status: 200}
+report: |
+  Planners see the availability screen fail roughly two out of three times during the
+  morning shift; a manual refresh sometimes works. It is also slow. Reference: {correlation_id}.
+expected:
+  category: resilience_retry_timeout
+  component: portal_bff
+  evidence_keywords: ["503", retry]
+acceptance: test_latency_503.py
+reference_fix: latency_503.patch

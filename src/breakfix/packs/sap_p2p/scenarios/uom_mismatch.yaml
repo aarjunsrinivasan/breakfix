@@ -1,0 +1,18 @@
+id: uom_mismatch
+title: False quantity variance blocks invoice for fastener PO
+severity: P3
+faults:
+  - id: gr_entry_unit_each
+trigger:
+  - {method: GET, path: /api/purchase-orders/4500000003/three-way-match, expect_status: 200, symptom: true}
+report: |
+  AP clerk: PO 4500000003 (M6 fasteners) is flagged QTY_VARIANCE in the portal and the
+  invoice is blocked, but the warehouse confirms all 5 boxes were received and the supplier
+  invoiced exactly 5 boxes. The warehouse moved to new handheld scanners last week.
+  Reference: {correlation_id}.
+expected:
+  category: unit_of_measure_conversion
+  component: portal_bff
+  evidence_keywords: [BOX, EA]
+acceptance: test_uom_mismatch.py
+reference_fix: uom_mismatch.patch

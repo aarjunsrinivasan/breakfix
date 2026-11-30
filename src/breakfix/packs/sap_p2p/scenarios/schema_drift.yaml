@@ -1,0 +1,17 @@
+id: schema_drift
+title: Three-way match returns HTTP 500 for every purchase order
+severity: P1
+faults:
+  - id: po_api_v2_field_rename
+trigger:
+  - {method: GET, path: /api/purchase-orders/4500000001/three-way-match, expect_status: 500, symptom: true}
+  - {method: GET, path: /api/purchase-orders/4500000003/three-way-match, expect_status: 500}
+report: |
+  Every three-way match in the portal fails with HTTP 500 since the S/4HANA support package
+  upgrade over the weekend. Nothing was deployed on the portal side. Reference: {correlation_id}.
+expected:
+  category: schema_contract_drift
+  component: portal_bff
+  evidence_keywords: [NetPriceAmount, NetAmount]
+acceptance: test_schema_drift.py
+reference_fix: schema_drift.patch

@@ -1,0 +1,66 @@
+diff --git a/portal_bff/sap_adapter.py b/portal_bff/sap_adapter.py
+--- a/portal_bff/sap_adapter.py	2026-11-30 13:02:48
++++ b/portal_bff/sap_adapter.py	2026-11-30 13:02:34
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import asyncio
+ import time
+ from typing import Any
+ 
+@@ -18,7 +19,11 @@
+ 
+ log = get_logger()
+ 
++RETRYABLE_STATUS = {502, 503, 504}
++MAX_ATTEMPTS = 3
++BACKOFF_SECONDS = 0.2
+ 
++
+ class ODataHttpAdapter:
+     def __init__(self, settings: BffSettings, http: httpx.AsyncClient | None = None) -> None:
+         self.settings = settings
+@@ -73,16 +78,32 @@
+     ) -> httpx.Response:
+         url = f"{ODATA_ROOT}/{service}/{resource}"
+         entity = resource.split("(")[0]
+-        resp = await traced_request(
+-            self.http,
+-            SERVICE_NAME,
+-            method,
+-            url,
+-            span_name=f"SAP {method} {service}/{entity}",
+-            params=params,
+-            json=json,
+-            headers=await self._headers(headers),
+-        )
++        idempotent = method in {"GET", "HEAD"}
++        for attempt in range(1, MAX_ATTEMPTS + 1):
++            try:
++                resp = await traced_request(
++                    self.http,
++                    SERVICE_NAME,
++                    method,
++                    url,
++                    span_name=f"SAP {method} {service}/{entity}",
++                    params=params,
++                    json=json,
++                    headers=await self._headers(headers),
++                )
++            except httpx.TransportError:
++                if not idempotent or attempt == MAX_ATTEMPTS:
++                    raise
++                await asyncio.sleep(BACKOFF_SECONDS * attempt)
++                continue
++            if resp.status_code in RETRYABLE_STATUS and idempotent and attempt < MAX_ATTEMPTS:
++                retry_after = float(resp.headers.get("Retry-After", BACKOFF_SECONDS * attempt))
++                log.warning(
++                    "sap_request_retry", service=service, status=resp.status_code, attempt=attempt
++                )
++                await asyncio.sleep(min(retry_after, 2.0))
++                continue
++            break
+         if resp.status_code >= 400:
+             raise _sap_error(resp, service)
+         return resp

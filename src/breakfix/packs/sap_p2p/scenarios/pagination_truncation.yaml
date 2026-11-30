@@ -1,0 +1,18 @@
+id: pagination_truncation
+title: Large purchase orders show missing lines in three-way match
+severity: P2
+faults:
+  - id: server_page_cap
+    params: {page_cap: 5}
+trigger:
+  - {method: GET, path: /api/purchase-orders/4500000002/three-way-match, expect_status: 200, symptom: true}
+report: |
+  Accounts payable says PO 4500000002 shows only 5 lines in the portal's three-way match,
+  but SAP GUI (ME23N) shows 12 items. Smaller POs look fine. Started after the gateway
+  configuration change on Friday. Reference: {correlation_id}.
+expected:
+  category: pagination
+  component: portal_bff
+  evidence_keywords: [nextLink, page]
+acceptance: test_pagination_truncation.py
+reference_fix: pagination_truncation.patch

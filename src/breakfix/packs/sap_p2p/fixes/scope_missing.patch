@@ -1,0 +1,11 @@
+diff --git a/portal_bff/config.py b/portal_bff/config.py
+--- a/portal_bff/config.py	2026-11-30 13:02:48
++++ b/portal_bff/config.py	2026-11-30 12:51:39
+@@ -15,6 +15,7 @@
+     sap_scopes: str = " ".join(
+         [
+             "API_PURCHASEORDER_PROCESS_SRV.read",
++            "API_MATERIAL_STOCK_SRV.read",
+             "API_PRODUCT_SRV.read",
+             "API_MATERIAL_DOCUMENT_SRV.read",
+             "API_MATERIAL_DOCUMENT_SRV.write",

@@ -1,0 +1,14 @@
+# runtime state: runs, telemetry, generated keys and secrets
+var/
+.env
+.env.*
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# dashboard
+node_modules/
+dashboard/dist/
