@@ -1,0 +1,26 @@
+[
+ {
+  "id": "schema_drift",
+  "title": "Three-way match returns HTTP 500 for every purchase order"
+ },
+ {
+  "id": "pagination_truncation",
+  "title": "Large purchase orders show missing lines in three-way match"
+ },
+ {
+  "id": "uom_mismatch",
+  "title": "False quantity variance blocks invoice for fastener PO"
+ },
+ {
+  "id": "scope_missing",
+  "title": "Part availability lookup broken for all materials"
+ },
+ {
+  "id": "latency_503",
+  "title": "Intermittent availability failures during peak hours"
+ },
+ {
+  "id": "csrf_expiry",
+  "title": "Goods receipt posting fails for warehouse users"
+ }
+]

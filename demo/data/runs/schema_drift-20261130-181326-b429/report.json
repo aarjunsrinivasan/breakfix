@@ -1,0 +1,138 @@
+{
+ "run_id": "schema_drift-20261130-181326-b429",
+ "scenario_id": "schema_drift",
+ "scenario_title": "Three-way match returns HTTP 500 for every purchase order",
+ "mode": "live",
+ "started_at": "2026-11-30T18:13:26+00:00",
+ "pack": "",
+ "finished_at": "2026-11-30T18:16:31+00:00",
+ "status": "completed",
+ "incident": "Every three-way match in the portal fails with HTTP 500 since the S/4HANA support package\nupgrade over the weekend. Nothing was deployed on the portal side. Reference: inc-b429-0.\n",
+ "symptom_correlation_id": "inc-b429-0",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/purchase-orders/4500000001/three-way-match",
+   "status": 500,
+   "expected_status": 500,
+   "correlation_id": "inc-b429-0",
+   "symptom": true
+  },
+  {
+   "method": "GET",
+   "path": "/api/purchase-orders/4500000003/three-way-match",
+   "status": 500,
+   "expected_status": 500,
+   "correlation_id": "inc-b429-1",
+   "symptom": false
+  }
+ ],
+ "rca": {
+  "summary": "Since the weekend S/4HANA support package, every three-way match has returned HTTP 500. The upgrade renamed the A_PurchaseOrderItem property NetPriceAmount to NetAmount in API_PURCHASEORDER_PROCESS_SRV. portal-bff read the old name with a hard dict lookup, raised a KeyError and returned an unhandled 500. The fix accepts both names, and a SAP payload with no price field now returns a clear 502 CONTRACT_DRIFT instead of a 500.",
+  "category": "schema_contract_drift",
+  "component": "portal_bff",
+  "root_cause": "portal_bff/matching.py:39 (PoLine.from_sap) maps the raw OData row with a hard lookup: float(row[\"NetPriceAmount\"]). There is no tolerance for contract changes and no explicit contract error. After the S/4HANA upgrade, A_PurchaseOrderItem sends the net price as NetAmount (Edm.Decimal) and no longer has NetPriceAmount. The meaning is unchanged: it is still the price per NetPriceQuantity, e.g. invoice 33800 = 4 × 8450. The lookup therefore raises KeyError on the first item of every PO. app.py only has handlers for SapError (502) and httpx.TimeoutException (504), so the KeyError became a generic 500 even though all 5 upstream SAP calls returned 200. The defect was always present (the baseline code is identical) and only surfaced when SAP changed.",
+  "trigger": "The weekend S/4HANA support package upgrade changed the API_PURCHASEORDER_PROCESS_SRV contract: A_PurchaseOrderItem.NetPriceAmount was renamed to NetAmount (Edm.Decimal). Nothing was deployed on the portal side.",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "correlation_id inc-b429-0, portal-bff unhandled_exception 2026-11-30T18:13:26.755Z",
+    "detail": "KeyError: 'NetPriceAmount' at matching.py:39 PoLine.from_sap <- matching.py:84 three_way_match <- app.py:100; the response was 500 after 63.8 ms."
+   },
+   {
+    "source": "trace",
+    "reference": "trace 36768cbb6696eaa66382464f19d2a515",
+    "detail": "The token, A_PurchaseOrder, A_PurchaseOrderItem, A_MaterialDocumentItem and A_SupplierInvoiceItem calls all returned 200. Only the BFF root span is in ERROR, so the failure is local to the BFF."
+   },
+   {
+    "source": "metadata",
+    "reference": "API_PURCHASEORDER_PROCESS_SRV $metadata A_PurchaseOrderItem",
+    "detail": "NetPriceAmount is gone; NetAmount Edm.Decimal is present. All other fields the BFF uses are unchanged."
+   },
+   {
+    "source": "sap_data",
+    "reference": "A_PurchaseOrderItem / A_SupplierInvoiceItem PurchaseOrder eq '4500000001'",
+    "detail": "NetAmount values are 8450, 615 and 289.5 for quantities 4, 16 and 32. Invoice amounts are 33800, 9840 and 9264, i.e. qty × NetAmount, which confirms NetAmount is still the per-unit price."
+   },
+   {
+    "source": "code",
+    "reference": "portal_bff/matching.py:39; baseline/portal_bff/matching.py:39; portal_bff/app.py:63-87",
+    "detail": "The hard row[\"NetPriceAmount\"] lookup is identical in the baseline, and there is no handler for mapping errors, so the error surfaced as a 500."
+   },
+   {
+    "source": "test",
+    "reference": "tests_regression/test_schema_drift_b429.py",
+    "detail": "Against the baseline: the drifted-contract test failed with 500 (reproducing the incident) and the missing-field test failed with 500. Against the patched code: 3/3 pass. Smoke tests: 6/6 pass."
+   }
+  ],
+  "fix_summary": "In portal_bff/matching.py I added NET_PRICE_FIELDS = (\"NetPriceAmount\", \"NetAmount\") and a _net_price(row) helper. It returns the first of those fields that is present and not None, as a float, without dividing by quantity; price_unit still comes from NetPriceQuantity. If neither field is present it raises SapError(502, \"CONTRACT_DRIFT\", ..., \"API_PURCHASEORDER_PROCESS_SRV\"), and the existing handler turns that into an HTTP 502 naming the entity and the missing fields. PoLine.from_sap now uses _net_price. This works with both SAP systems that have the support package and those that don't.",
+  "files_changed": [
+   "portal_bff/matching.py",
+   "tests_regression/test_schema_drift_b429.py"
+  ],
+  "verification": "test-verifier verdict: verified. The regression test tests_regression/test_schema_drift_b429.py injects the NetPriceAmount→NetAmount rename for PO 4500000001. (a) The drifted contract gives 200 with all 3 lines MATCHED and expected_amount equal to the invoiced amounts 33800/9840/9264. (b) The legacy NetPriceAmount payload is still MATCHED. (c) With both price fields missing the result is 502 CONTRACT_DRIFT. Tests (a) and (c) fail on the baseline and all 3 pass on the patched code. tests_smoke: 6/6 pass.",
+  "confidence": 0.95,
+  "follow_ups": [
+   "Confirm with the SAP Basis/functional team, from the support package release notes, that NetAmount on A_PurchaseOrderItem means the net price per NetPriceQuantity (not the item total), and whether NetPriceAmount is removed permanently.",
+   "Move all SAP→domain field mapping into the adapter as an anti-corruption layer, and consider sending an explicit $select so contract drift fails fast.",
+   "Add a CI or startup contract check that compares the required properties against live $metadata for the PO, material document and supplier invoice services.",
+   "Add a generic handler for mapping errors (KeyError/ValueError while parsing SAP payloads) that returns a 502 with diagnostic logging instead of a 500.",
+   "Run contract tests against QA before SAP support packages are applied to production."
+  ]
+ },
+ "fix_diff": "--- a/portal_bff/matching.py\n+++ b/portal_bff/matching.py\n@@ -6,10 +6,14 @@\n from dataclasses import dataclass\n from enum import StrEnum\n \n-from .ports import Row\n+from .ports import Row, SapError\n \n QTY_TOLERANCE = 0.001\n PRICE_TOLERANCE_PCT = 1.0\n+\n+# A_PurchaseOrderItem net price per NetPriceQuantity; renamed NetPriceAmount -> NetAmount\n+# by an S/4HANA support package. Same semantics, checked in order of preference.\n+NET_PRICE_FIELDS: tuple[str, ...] = (\"NetPriceAmount\", \"NetAmount\")\n \n \n class LineStatus(StrEnum):\n@@ -36,9 +40,23 @@\n             material=row[\"Material\"],\n             ordered_qty=float(row[\"OrderQuantity\"]),\n             unit=row[\"PurchaseOrderQuantityUnit\"],\n-            net_price=float(row[\"NetPriceAmount\"]),\n+            net_price=_net_price(row),\n             price_unit=float(row.get(\"NetPriceQuantity\") or 1),\n         )\n+\n+\n+def _net_price(row: Row) -> float:\n+    for field in NET_PRICE_FIELDS:\n+        value = row.get(field)\n+        if value is not None:\n+            return float(value)\n+    raise SapError(\n+        502,\n+        \"CONTRACT_DRIFT\",\n+        f\"A_PurchaseOrderItem {row.get('PurchaseOrderItem', '?')} has no net price field \"\n+        f\"(expected one of: {', '.join(NET_PRICE_FIELDS)})\",\n+        \"API_PURCHASEORDER_PROCESS_SRV\",\n+    )\n \n \n @dataclass(frozen=True)\n",
+ "acceptance_passed": true,
+ "acceptance_output": "..                                                                       [100%]\n2 passed in 0.50s\n",
+ "smoke_passed": true,
+ "smoke_output": "......                                                                   [100%]\n6 passed in 0.86s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got schema_contract_drift, expected schema_contract_drift"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got portal_bff, expected portal_bff"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['NetPriceAmount', 'NetAmount'] of ['NetPriceAmount', 'NetAmount']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 1.0235,
+  "turns": 9,
+  "tool_calls": 51,
+  "duration_s": 184.4
+ },
+ "error": null
+}

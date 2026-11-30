@@ -1,0 +1,125 @@
+{
+ "run_id": "pagination_truncation-20261130-180740-2ee9",
+ "scenario_id": "pagination_truncation",
+ "scenario_title": "Large purchase orders show missing lines in three-way match",
+ "mode": "live",
+ "started_at": "2026-11-30T18:07:40+00:00",
+ "pack": "",
+ "finished_at": "2026-11-30T18:12:29+00:00",
+ "status": "completed",
+ "incident": "Accounts payable says PO 4500000002 shows only 5 lines in the portal's three-way match,\nbut SAP GUI (ME23N) shows 12 items. Smaller POs look fine. Started after the gateway\nconfiguration change on Friday. Reference: inc-2ee9-0.\n",
+ "symptom_correlation_id": "inc-2ee9-0",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/purchase-orders/4500000002/three-way-match",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-2ee9-0",
+   "symptom": true
+  }
+ ],
+ "rca": {
+  "summary": "The three-way match for PO 4500000002 showed 5 of 12 lines. Friday's SAP gateway change turned on server-driven paging at 5 rows per page. The portal BFF's OData collection reader fetched only the first page and ignored the next link. The fix makes it follow next links to the last page.",
+  "category": "pagination",
+  "component": "portal_bff",
+  "root_cause": "ODataHttpAdapter._list in portal_bff/sap_adapter.py (old lines 90-92) made one GET and returned resp.json()[\"value\"] as the whole result. It never followed @odata.nextLink / __next and never checked the row count against the total. Once SAP returned 5 rows per page with a next link, the PO item, goods receipt (A_MaterialDocumentItem) and supplier invoice item (A_SupplierInvoiceItem) reads were all cut to the first 5 rows. Because all three lists stopped at the same 5 items, matching.py still reported MATCHED with line_count=5, and items 00060-00120 were dropped with no error. The bug was always in the code (baseline/ has the same code) and stayed hidden while SAP returned full result sets in one response.",
+  "trigger": "Friday's SAP gateway configuration change turned on server-driven paging with 5 rows per page. Collections larger than 5 now come back as 5 rows plus a next link ($skip=5...). POs with 5 or fewer lines are not affected.",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-2ee9-0 / trace 8b4192c18c2bde995ed9bc777960f49c",
+    "detail": "A single GET per collection (A_PurchaseOrderItem, A_MaterialDocumentItem, A_SupplierInvoiceItem), each returning 200, with no follow-up page requests. Then three_way_match_computed status=MATCHED line_count=5 for PO 4500000002."
+   },
+   {
+    "source": "sap_data",
+    "reference": "A_PurchaseOrderItem?$filter=PurchaseOrder eq '4500000002'",
+    "detail": "sap-debugger: SAP reports a total of 12 for all three entity sets but returns 5 rows plus a $skip=5 next link."
+   },
+   {
+    "source": "code",
+    "reference": "portal_bff/sap_adapter.py:90-92 (pre-fix _list)",
+    "detail": "Returns resp.json()['value'] from a single response and ignores the next link. The same code is in baseline/portal_bff/sap_adapter.py."
+   },
+   {
+    "source": "code",
+    "reference": "portal_bff/matching.py:111-118",
+    "detail": "Reports MATCHED for whatever lines it receives, with no completeness check, so the truncation produced no error."
+   },
+   {
+    "source": "test",
+    "reference": "tests_regression/test_pagination_truncation_2ee9.py",
+    "detail": "With the server_page_cap=5 fault on: the old code fails with 'expected 12 lines, got 5: 00010..00050' and the patched code passes. tests_smoke: 6 passed."
+   }
+  ],
+  "fix_summary": "_list in portal_bff/sap_adapter.py now keeps fetching pages until there is no next link. It reads the link from @odata.nextLink / odata.nextLink / __next / d.__next and the rows from value or d.results. Each link is resolved against the URL of the page it came from. Every page request gets fresh auth headers and goes through the same traced/error-handled send path (the new _send, which _request now uses). $filter is not re-sent, because the link already carries it. Safety checks: the link must point to the same host (so the bearer token never goes elsewhere), a repeated link stops the loop, and there is a 1000-page cap. Each of these raises SapError 502 instead of returning a silently short list. This also fixes the same latent truncation in the units-of-measure and material-stock reads.",
+  "files_changed": [
+   "portal_bff/sap_adapter.py",
+   "tests_regression/test_pagination_truncation_2ee9.py"
+  ],
+  "verification": "The test-verifier added tests_regression/test_pagination_truncation_2ee9.py. With gateway paging at 5 rows per page, it checks that the three-way match for PO 4500000002 returns all 12 lines (00010-00120). It also checks that goods-receipt and invoice quantities are filled in for items past the first page, and that each line matches a reference run with paging off. Result: fails on baseline (5 lines), passes on the patch. The tests_smoke release gate passes (6/6). Verdict: verified.",
+  "confidence": 0.95,
+  "follow_ups": [
+   "Request $count / $inlinecount and log or raise when fewer rows arrive than SAP reports.",
+   "Add a completeness check to the three-way match (compare against the PO header item count) so a truncated list can't report MATCHED.",
+   "Add unit tests for the paging safety checks (foreign-host link, repeated link, page cap) and for the V2 __next / d.results formats.",
+   "Warn Accounts Payable that three-way matches run since Friday on POs with more than 5 lines may be incomplete, and re-run those matches after deploy.",
+   "Add gateway configuration changes (paging limits) to the change review checklist for integration consumers."
+  ]
+ },
+ "fix_diff": "--- a/portal_bff/sap_adapter.py\n+++ b/portal_bff/sap_adapter.py\n@@ -15,6 +15,7 @@\n \n SERVICE_NAME = \"portal-bff\"\n ODATA_ROOT = \"/sap/opu/odata/sap\"\n+MAX_PAGES = 1000  # hard cap on server-driven paging per collection read\n \n log = get_logger()\n \n@@ -73,6 +74,21 @@\n     ) -> httpx.Response:\n         url = f\"{ODATA_ROOT}/{service}/{resource}\"\n         entity = resource.split(\"(\")[0]\n+        return await self._send(\n+            method, service, entity, url, params=params, json=json, headers=headers\n+        )\n+\n+    async def _send(\n+        self,\n+        method: str,\n+        service: str,\n+        entity: str,\n+        url: str,\n+        *,\n+        params: dict[str, Any] | None = None,\n+        json: Any = None,\n+        headers: dict[str, str] | None = None,\n+    ) -> httpx.Response:\n         resp = await traced_request(\n             self.http,\n             SERVICE_NAME,\n@@ -88,8 +104,50 @@\n         return resp\n \n     async def _list(self, service: str, entity_set: str, filter_: str) -> list[Row]:\n-        resp = await self._request(\"GET\", service, entity_set, params={\"$filter\": filter_})\n-        return list(resp.json()[\"value\"])\n+        \"\"\"GET a collection, following server-driven paging (next links) to the end.\"\"\"\n+        url = f\"{ODATA_ROOT}/{service}/{entity_set}\"\n+        resp = await self._send(\"GET\", service, entity_set, url, params={\"$filter\": filter_})\n+        body = resp.json()\n+        rows = _page_rows(body, service)\n+        current = self._request_url(resp, url)\n+        seen: set[str] = {str(current)}\n+        pages = 1\n+        while (link := _next_link(body)) is not None:\n+            next_url = current.join(link)\n+            # Never send the bearer token to a host other than the SAP gateway.\n+            if (next_url.scheme, next_url.host, next_url.port) != (\n+                current.scheme,\n+                current.host,\n+                current.port,\n+            ):\n+                log.warning(\"sap_next_link_foreign_host\", service=service, next_link=link)\n+                raise SapError(\n+                    502, \"invalid_next_link\", \"next link points to another host\", service\n+                )\n+            key = str(next_url)\n+            if key in seen:\n+                log.warning(\"sap_next_link_loop\", service=service, next_link=link, pages=pages)\n+                raise SapError(\n+                    502, \"paging_loop\", \"SAP returned a repeated next link\", service\n+                )\n+            if pages >= MAX_PAGES:\n+                log.warning(\"sap_paging_limit_reached\", service=service, pages=pages)\n+                raise SapError(502, \"paging_limit\", f\"more than {MAX_PAGES} pages\", service)\n+            seen.add(key)\n+            # The next link already encodes $filter/$skip/$skiptoken: do not resend params.\n+            resp = await self._send(\"GET\", service, entity_set, key)\n+            body = resp.json()\n+            rows.extend(_page_rows(body, service))\n+            current = next_url\n+            pages += 1\n+        return rows\n+\n+    def _request_url(self, resp: httpx.Response, url: str) -> httpx.URL:\n+        \"\"\"Absolute URL a response was fetched from (base for resolving relative next links).\"\"\"\n+        try:\n+            return resp.request.url\n+        except RuntimeError:  # response not bound to a request (e.g. stubbed transport)\n+            return self.http.base_url.join(url)\n \n     # ------------------------------------------------------------------ queries\n     async def get_purchase_order(self, po: str) -> Row:\n@@ -160,6 +218,31 @@\n         return dict(resp.json())\n \n \n+def _page_rows(body: Any, service: str) -> list[Row]:\n+    \"\"\"Rows of one collection page: V4 ``value`` or V2 ``d.results``.\"\"\"\n+    if isinstance(body, dict):\n+        if \"value\" in body:\n+            return list(body[\"value\"])\n+        d = body.get(\"d\")\n+        if isinstance(d, dict) and \"results\" in d:\n+            return list(d[\"results\"])\n+    raise SapError(502, \"invalid_response\", \"collection response without rows\", service)\n+\n+\n+def _next_link(body: Any) -> str | None:\n+    \"\"\"Server-driven paging link: V4 ``@odata.nextLink``/``odata.nextLink`` or V2 ``__next``.\"\"\"\n+    if not isinstance(body, dict):\n+        return None\n+    d = body.get(\"d\")\n+    candidates = [body.get(\"@odata.nextLink\"), body.get(\"odata.nextLink\"), body.get(\"__next\")]\n+    if isinstance(d, dict):\n+        candidates.append(d.get(\"__next\"))\n+    for link in candidates:\n+        if isinstance(link, str) and link:\n+            return link\n+    return None\n+\n+\n def _sap_error(resp: httpx.Response, service: str) -> SapError:\n     try:\n         err = resp.json().get(\"error\", {})\n",
+ "acceptance_passed": true,
+ "acceptance_output": "..                                                                       [100%]\n2 passed in 0.67s\n",
+ "smoke_passed": true,
+ "smoke_output": "......                                                                   [100%]\n6 passed in 0.71s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got pagination, expected pagination"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got portal_bff, expected portal_bff"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['nextLink', 'page'] of ['nextLink', 'page']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 1.5198,
+  "turns": 10,
+  "tool_calls": 54,
+  "duration_s": 288.2
+ },
+ "error": null
+}

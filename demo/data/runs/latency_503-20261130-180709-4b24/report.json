@@ -1,0 +1,112 @@
+{
+ "run_id": "latency_503-20261130-180709-4b24",
+ "scenario_id": "latency_503",
+ "scenario_title": "Intermittent availability failures during peak hours",
+ "mode": "scripted",
+ "started_at": "2026-11-30T18:07:09+00:00",
+ "pack": "",
+ "finished_at": "2026-11-30T18:07:17+00:00",
+ "status": "completed",
+ "incident": "Planners see the availability screen fail roughly two out of three times during the\nmorning shift; a manual refresh sometimes works. It is also slow. Reference: inc-4b24-0.\n",
+ "symptom_correlation_id": "inc-4b24-0",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/parts/NM-BATT-MOD-48/availability",
+   "status": 502,
+   "expected_status": 502,
+   "correlation_id": "inc-4b24-0",
+   "symptom": true
+  },
+  {
+   "method": "GET",
+   "path": "/api/parts/NM-BATT-MOD-48/availability",
+   "status": 502,
+   "expected_status": 502,
+   "correlation_id": "inc-4b24-1",
+   "symptom": false
+  },
+  {
+   "method": "GET",
+   "path": "/api/parts/NM-BATT-MOD-48/availability",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-4b24-2",
+   "symptom": false
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] Intermittent availability failures during peak hours",
+  "category": "resilience_retry_timeout",
+  "component": "portal_bff",
+  "root_cause": "Reference root cause: 503, retry",
+  "trigger": "stock_api_degraded",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-4b24-0",
+    "detail": "503 retry"
+   }
+  ],
+  "fix_summary": "Applied latency_503.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/portal_bff/sap_adapter.py\n+++ b/portal_bff/sap_adapter.py\n@@ -2,6 +2,7 @@\n \n from __future__ import annotations\n \n+import asyncio\n import time\n from typing import Any\n \n@@ -17,6 +18,10 @@\n ODATA_ROOT = \"/sap/opu/odata/sap\"\n \n log = get_logger()\n+\n+RETRYABLE_STATUS = {502, 503, 504}\n+MAX_ATTEMPTS = 3\n+BACKOFF_SECONDS = 0.2\n \n \n class ODataHttpAdapter:\n@@ -73,16 +78,32 @@\n     ) -> httpx.Response:\n         url = f\"{ODATA_ROOT}/{service}/{resource}\"\n         entity = resource.split(\"(\")[0]\n-        resp = await traced_request(\n-            self.http,\n-            SERVICE_NAME,\n-            method,\n-            url,\n-            span_name=f\"SAP {method} {service}/{entity}\",\n-            params=params,\n-            json=json,\n-            headers=await self._headers(headers),\n-        )\n+        idempotent = method in {\"GET\", \"HEAD\"}\n+        for attempt in range(1, MAX_ATTEMPTS + 1):\n+            try:\n+                resp = await traced_request(\n+                    self.http,\n+                    SERVICE_NAME,\n+                    method,\n+                    url,\n+                    span_name=f\"SAP {method} {service}/{entity}\",\n+                    params=params,\n+                    json=json,\n+                    headers=await self._headers(headers),\n+                )\n+            except httpx.TransportError:\n+                if not idempotent or attempt == MAX_ATTEMPTS:\n+                    raise\n+                await asyncio.sleep(BACKOFF_SECONDS * attempt)\n+                continue\n+            if resp.status_code in RETRYABLE_STATUS and idempotent and attempt < MAX_ATTEMPTS:\n+                retry_after = float(resp.headers.get(\"Retry-After\", BACKOFF_SECONDS * attempt))\n+                log.warning(\n+                    \"sap_request_retry\", service=service, status=resp.status_code, attempt=attempt\n+                )\n+                await asyncio.sleep(min(retry_after, 2.0))\n+                continue\n+            break\n         if resp.status_code >= 400:\n             raise _sap_error(resp, service)\n         return resp\n",
+ "acceptance_passed": true,
+ "acceptance_output": "...                                                                      [100%]\n3 passed in 4.69s\n",
+ "smoke_passed": true,
+ "smoke_output": "......                                                                   [100%]\n6 passed in 0.63s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got resilience_retry_timeout, expected resilience_retry_timeout"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got portal_bff, expected portal_bff"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['503', 'retry'] of ['503', 'retry']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 8.8
+ },
+ "error": null
+}

@@ -1,0 +1,96 @@
+{
+ "run_id": "uom_mismatch-20261130-180724-fbb1",
+ "scenario_id": "uom_mismatch",
+ "scenario_title": "False quantity variance blocks invoice for fastener PO",
+ "mode": "scripted",
+ "started_at": "2026-11-30T18:07:24+00:00",
+ "pack": "",
+ "finished_at": "2026-11-30T18:07:26+00:00",
+ "status": "completed",
+ "incident": "AP clerk: PO 4500000003 (M6 fasteners) is flagged QTY_VARIANCE in the portal and the\ninvoice is blocked, but the warehouse confirms all 5 boxes were received and the supplier\ninvoiced exactly 5 boxes. The warehouse moved to new handheld scanners last week.\nReference: inc-fbb1-0.\n",
+ "symptom_correlation_id": "inc-fbb1-0",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/purchase-orders/4500000003/three-way-match",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-fbb1-0",
+   "symptom": true
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] False quantity variance blocks invoice for fastener PO",
+  "category": "unit_of_measure_conversion",
+  "component": "portal_bff",
+  "root_cause": "Reference root cause: BOX, EA",
+  "trigger": "gr_entry_unit_each",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-fbb1-0",
+    "detail": "BOX EA"
+   }
+  ],
+  "fix_summary": "Applied uom_mismatch.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/portal_bff/app.py\n+++ b/portal_bff/app.py\n@@ -97,7 +97,9 @@\n         items = await client.list_purchase_order_items(po)\n         receipts = await client.list_goods_receipts(po)\n         invoices = await client.list_invoice_items(po)\n-        result = three_way_match(header, items, receipts, invoices)\n+        materials = sorted({r[\"Material\"] for r in items})\n+        uoms = [u for m in materials for u in await client.list_units_of_measure(m)]\n+        result = three_way_match(header, items, receipts, invoices, uoms)\n         log.info(\n             \"three_way_match_computed\",\n             purchase_order=po,\n--- a/portal_bff/matching.py\n+++ b/portal_bff/matching.py\n@@ -63,15 +63,39 @@\n     lines: list[LineResult]\n \n \n+def _to_base_factor(uoms: list[Row], material: str, unit: str) -> float:\n+    for u in uoms:\n+        if u[\"Product\"] == material and u[\"AlternativeUnit\"] == unit:\n+            return float(u[\"QuantityNumerator\"]) / float(u[\"QuantityDenominator\"])\n+    raise ValueError(f\"No conversion for {material} unit {unit}\")\n+\n+\n+def convert_quantity(\n+    qty: float, material: str, from_unit: str, to_unit: str, uoms: list[Row]\n+) -> float:\n+    \"\"\"Convert via the material's base unit using SAP alternative units of measure.\"\"\"\n+    if from_unit == to_unit:\n+        return qty\n+    base = qty * _to_base_factor(uoms, material, from_unit)\n+    return base / _to_base_factor(uoms, material, to_unit)\n+\n+\n def three_way_match(\n     po_header: Row,\n     po_items: list[Row],\n     goods_receipts: list[Row],\n     invoice_items: list[Row],\n+    uoms: list[Row] | None = None,\n ) -> MatchResult:\n+    order_unit = {r[\"PurchaseOrderItem\"]: r[\"PurchaseOrderQuantityUnit\"] for r in po_items}\n     received: dict[str, float] = defaultdict(float)\n     for gr in goods_receipts:\n-        received[gr[\"PurchaseOrderItem\"]] += float(gr[\"QuantityInEntryUnit\"])\n+        item = gr[\"PurchaseOrderItem\"]\n+        qty = float(gr[\"QuantityInEntryUnit\"])\n+        entry_unit = gr.get(\"EntryUnit\") or order_unit.get(item)\n+        if item in order_unit and entry_unit and entry_unit != order_unit[item]:\n+            qty = convert_quantity(qty, gr[\"Material\"], entry_unit, order_unit[item], uoms or [])\n+        received[item] += qty\n \n     invoiced_qty: dict[str, float] = defaultdict(float)\n     invoiced_amt: dict[str, float] = defaultdict(float)\n",
+ "acceptance_passed": true,
+ "acceptance_output": "..                                                                       [100%]\n2 passed in 0.40s\n",
+ "smoke_passed": true,
+ "smoke_output": "......                                                                   [100%]\n6 passed in 0.77s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got unit_of_measure_conversion, expected unit_of_measure_conversion"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got portal_bff, expected portal_bff"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['BOX', 'EA'] of ['BOX', 'EA']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 2.2
+ },
+ "error": null
+}

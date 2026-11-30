@@ -1,0 +1,104 @@
+{
+ "run_id": "schema_drift-20261130-180720-f3fa",
+ "scenario_id": "schema_drift",
+ "scenario_title": "Three-way match returns HTTP 500 for every purchase order",
+ "mode": "scripted",
+ "started_at": "2026-11-30T18:07:20+00:00",
+ "pack": "",
+ "finished_at": "2026-11-30T18:07:22+00:00",
+ "status": "completed",
+ "incident": "Every three-way match in the portal fails with HTTP 500 since the S/4HANA support package\nupgrade over the weekend. Nothing was deployed on the portal side. Reference: inc-f3fa-0.\n",
+ "symptom_correlation_id": "inc-f3fa-0",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/purchase-orders/4500000001/three-way-match",
+   "status": 500,
+   "expected_status": 500,
+   "correlation_id": "inc-f3fa-0",
+   "symptom": true
+  },
+  {
+   "method": "GET",
+   "path": "/api/purchase-orders/4500000003/three-way-match",
+   "status": 500,
+   "expected_status": 500,
+   "correlation_id": "inc-f3fa-1",
+   "symptom": false
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] Three-way match returns HTTP 500 for every purchase order",
+  "category": "schema_contract_drift",
+  "component": "portal_bff",
+  "root_cause": "Reference root cause: NetPriceAmount, NetAmount",
+  "trigger": "po_api_v2_field_rename",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-f3fa-0",
+    "detail": "NetPriceAmount NetAmount"
+   }
+  ],
+  "fix_summary": "Applied schema_drift.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/portal_bff/matching.py\n+++ b/portal_bff/matching.py\n@@ -36,9 +36,17 @@\n             material=row[\"Material\"],\n             ordered_qty=float(row[\"OrderQuantity\"]),\n             unit=row[\"PurchaseOrderQuantityUnit\"],\n-            net_price=float(row[\"NetPriceAmount\"]),\n+            net_price=float(_net_price(row)),\n             price_unit=float(row.get(\"NetPriceQuantity\") or 1),\n         )\n+\n+\n+def _net_price(row: Row) -> float:\n+    \"\"\"Tolerant reader: the PO API v2 renamed NetPriceAmount -> NetAmount.\"\"\"\n+    for field in (\"NetPriceAmount\", \"NetAmount\"):\n+        if row.get(field) is not None:\n+            return float(row[field])\n+    raise ValueError(f\"PO item {row.get('PurchaseOrderItem')} has no net price field\")\n \n \n @dataclass(frozen=True)\n",
+ "acceptance_passed": true,
+ "acceptance_output": "..                                                                       [100%]\n2 passed in 0.41s\n",
+ "smoke_passed": true,
+ "smoke_output": "......                                                                   [100%]\n6 passed in 0.67s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got schema_contract_drift, expected schema_contract_drift"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got portal_bff, expected portal_bff"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['NetPriceAmount', 'NetAmount'] of ['NetPriceAmount', 'NetAmount']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 2.1
+ },
+ "error": null
+}

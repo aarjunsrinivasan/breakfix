@@ -1,0 +1,104 @@
+{
+ "run_id": "csrf_expiry-20261130-180702-e8e6",
+ "scenario_id": "csrf_expiry",
+ "scenario_title": "Goods receipt posting fails for warehouse users",
+ "mode": "scripted",
+ "started_at": "2026-11-30T18:07:02+00:00",
+ "pack": "",
+ "finished_at": "2026-11-30T18:07:09+00:00",
+ "status": "completed",
+ "incident": "Hayward warehouse (HAY1) cannot post goods receipts in the procurement portal since the\nSAP Basis maintenance window last night. The first receipt after a portal restart works,\nlater ones fail with \"Request failed (HTTP 502)\". Reference: inc-e8e6-2.\n",
+ "symptom_correlation_id": "inc-e8e6-2",
+ "triggers": [
+  {
+   "method": "POST",
+   "path": "/api/goods-receipts",
+   "status": 201,
+   "expected_status": 201,
+   "correlation_id": "inc-e8e6-0",
+   "symptom": false
+  },
+  {
+   "method": "POST",
+   "path": "/api/goods-receipts",
+   "status": 502,
+   "expected_status": 502,
+   "correlation_id": "inc-e8e6-2",
+   "symptom": true
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] Goods receipt posting fails for warehouse users",
+  "category": "csrf_token_handling",
+  "component": "portal_bff",
+  "root_cause": "Reference root cause: csrf, 403",
+  "trigger": "csrf_session_timeout",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-e8e6-2",
+    "detail": "csrf 403"
+   }
+  ],
+  "fix_summary": "Applied csrf_expiry.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/portal_bff/ports.py\n+++ b/portal_bff/ports.py\n@@ -20,6 +20,7 @@\n         self.code = code\n         self.message = message\n         self.service = service\n+        self.csrf_required = False\n \n \n class SapClient(Protocol):\n--- a/portal_bff/sap_adapter.py\n+++ b/portal_bff/sap_adapter.py\n@@ -150,13 +150,27 @@\n         }\n         if unit:\n             payload[\"EntryUnit\"] = unit\n-        resp = await self._request(\n-            \"POST\",\n-            \"API_MATERIAL_DOCUMENT_SRV\",\n-            \"A_MaterialDocumentItem\",\n-            json=payload,\n-            headers={\"x-csrf-token\": await self._csrf()},\n-        )\n+        try:\n+            resp = await self._request(\n+                \"POST\",\n+                \"API_MATERIAL_DOCUMENT_SRV\",\n+                \"A_MaterialDocumentItem\",\n+                json=payload,\n+                headers={\"x-csrf-token\": await self._csrf()},\n+            )\n+        except SapError as exc:\n+            if not exc.csrf_required:\n+                raise\n+            # Gateway session / CSRF token expired: fetch a fresh token and retry once.\n+            log.info(\"csrf_token_refetch\", reason=\"x-csrf-token: Required\")\n+            self._csrf_token = None\n+            resp = await self._request(\n+                \"POST\",\n+                \"API_MATERIAL_DOCUMENT_SRV\",\n+                \"A_MaterialDocumentItem\",\n+                json=payload,\n+                headers={\"x-csrf-token\": await self._csrf()},\n+            )\n         return dict(resp.json())\n \n \n@@ -169,4 +183,8 @@\n     log.warning(\n         \"sap_request_failed\", service=service, status=resp.status_code, code=code, message=message\n     )\n-    return SapError(resp.status_code, code, message, service)\n+    error = SapError(resp.status_code, code, message, service)\n+    error.csrf_required = (\n+        resp.status_code == 403 and resp.headers.get(\"x-csrf-token\", \"\").lower() == \"required\"\n+    )\n+    return error\n",
+ "acceptance_passed": true,
+ "acceptance_output": "..                                                                       [100%]\n2 passed in 1.73s\n",
+ "smoke_passed": true,
+ "smoke_output": "......                                                                   [100%]\n6 passed in 0.64s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got csrf_token_handling, expected csrf_token_handling"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got portal_bff, expected portal_bff"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['csrf', '403'] of ['csrf', '403']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 6.4
+ },
+ "error": null
+}

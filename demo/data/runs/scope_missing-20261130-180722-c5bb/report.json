@@ -1,0 +1,104 @@
+{
+ "run_id": "scope_missing-20261130-180722-c5bb",
+ "scenario_id": "scope_missing",
+ "scenario_title": "Part availability lookup broken for all materials",
+ "mode": "scripted",
+ "started_at": "2026-11-30T18:07:22+00:00",
+ "pack": "",
+ "finished_at": "2026-11-30T18:07:24+00:00",
+ "status": "completed",
+ "incident": "Line-side planners in Fremont report the \"Part availability\" screen fails for every\nmaterial since the SAP security hardening release this morning. Purchase-order screens\nstill work. Reference: inc-c5bb-0.\n",
+ "symptom_correlation_id": "inc-c5bb-0",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/parts/NM-LIDAR-360/availability",
+   "status": 502,
+   "expected_status": 502,
+   "correlation_id": "inc-c5bb-0",
+   "symptom": true
+  },
+  {
+   "method": "GET",
+   "path": "/api/parts/NM-CAM-8MP/availability?plant=FRE1",
+   "status": 502,
+   "expected_status": 502,
+   "correlation_id": "inc-c5bb-1",
+   "symptom": false
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] Part availability lookup broken for all materials",
+  "category": "authorization_scope",
+  "component": "portal_bff",
+  "root_cause": "Reference root cause: scope, 403, API_MATERIAL_STOCK_SRV",
+  "trigger": "strict_scope_enforcement",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-c5bb-0",
+    "detail": "scope 403 API_MATERIAL_STOCK_SRV"
+   }
+  ],
+  "fix_summary": "Applied scope_missing.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/portal_bff/config.py\n+++ b/portal_bff/config.py\n@@ -15,6 +15,7 @@\n     sap_scopes: str = \" \".join(\n         [\n             \"API_PURCHASEORDER_PROCESS_SRV.read\",\n+            \"API_MATERIAL_STOCK_SRV.read\",\n             \"API_PRODUCT_SRV.read\",\n             \"API_MATERIAL_DOCUMENT_SRV.read\",\n             \"API_MATERIAL_DOCUMENT_SRV.write\",\n",
+ "acceptance_passed": true,
+ "acceptance_output": "..                                                                       [100%]\n2 passed in 0.43s\n",
+ "smoke_passed": true,
+ "smoke_output": "......                                                                   [100%]\n6 passed in 0.79s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got authorization_scope, expected authorization_scope"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got portal_bff, expected portal_bff"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['scope', '403', 'API_MATERIAL_STOCK_SRV'] of ['scope', '403', 'API_MATERIAL_STOCK_SRV']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 2.3
+ },
+ "error": null
+}
