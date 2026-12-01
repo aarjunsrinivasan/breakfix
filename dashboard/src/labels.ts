@@ -47,7 +47,15 @@ export function scoreLabel(name: string): Label {
 export const MODE_LABELS: Record<Mode, Label> = {
   live: {
     label: 'Claude agents',
-    help: 'Real agents diagnose, fix and verify. Spends API credits, about $1 to $2 per run.',
+    help: 'A lead agent hands the work to a debugger, a fixer and a tester, then writes the report. Spends API credits, about $1 to $2 per run.',
+  },
+  pipeline: {
+    label: 'Agents, fixed order',
+    help: 'Same debugger, fixer and tester, but plain code decides who goes next and reruns the tests itself. No lead agent. Spends API credits.',
+  },
+  solo: {
+    label: 'One agent',
+    help: 'A single agent does the whole job: finds the cause, fixes it, tests it, writes the report. Baseline for the team designs. Spends API credits.',
   },
   scripted: {
     label: 'Known-good fix',
@@ -119,6 +127,8 @@ export const SCORE_HELP =
 /** What to expect while a run of this mode is in progress. */
 export const MODE_EXPECT: Record<Mode, string> = {
   live: 'Claude agents are working: expect 3 to 5 minutes. Events stream in below as each tool call happens.',
+  pipeline: 'Agents are working in a fixed order: expect 3 to 5 minutes. Events stream in below.',
+  solo: 'One agent is working the incident: expect 2 to 5 minutes. Events stream in below.',
   scripted: 'The known-good fix is being applied and graded: about 10 seconds.',
   noop: 'Nothing is being fixed, only reproduced and graded: about 10 seconds. The grade must be a FAIL.',
 }

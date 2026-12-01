@@ -13,7 +13,7 @@ import { MODE_LABELS, SCORE_HELP, statusLabel } from './labels'
 import { groupByPhase, type Phase } from './story'
 import type { AgentEvent, Mode, RunReport, Scoreboard, ScoreboardRow } from './types'
 
-const MODE_RANK: Record<string, number> = { live: 0, scripted: 1, noop: 2 }
+const MODE_RANK: Record<string, number> = { live: 0, pipeline: 1, solo: 2, scripted: 3, noop: 4 }
 const RUN_SUFFIX = /-\d{8}-\d{6}-[0-9a-f]{4}$/
 
 /** The run to open first in the demo: a passing live run, airline first, else the newest. */

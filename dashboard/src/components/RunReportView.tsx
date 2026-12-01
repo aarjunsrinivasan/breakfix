@@ -7,6 +7,14 @@ function TestResult({ value }: { value: boolean | null }) {
   return <dd className={value ? 'ok' : 'bad'}>{value ? 'passed' : 'failed'}</dd>
 }
 
+function AgentTest({ check }: { check: RunReport['regression'] }) {
+  if (!check) return <dd className="muted">not checked</dd>
+  if (!check.present) return <dd className="muted">none written</dd>
+  const valid = check.fails_on_baseline && check.passes_on_patched
+  const why = !check.fails_on_baseline ? 'passes on the broken code' : 'fails on the fix'
+  return <dd className={valid ? 'ok' : 'bad'}>{valid ? 'valid' : `invalid: ${why}`}</dd>
+}
+
 function Verdict({ report }: { report: RunReport }) {
   if (!report.score) return <span className="pill bad">{report.status}</span>
   return (
@@ -39,6 +47,10 @@ export function RunReportView({ report }: { report: RunReport }) {
           <div title={scoreLabel('no_regressions').help}>
             <dt className="help">Nothing else broke</dt>
             <TestResult value={report.smoke_passed} />
+          </div>
+          <div title="breakfix re-runs the test the agents wrote. A valid test fails on the original code and passes on the fix. Shown, not scored.">
+            <dt className="help">Agents' own test</dt>
+            <AgentTest check={report.regression} />
           </div>
           <div>
             <dt>Cost</dt>

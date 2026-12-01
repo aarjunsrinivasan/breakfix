@@ -1,7 +1,7 @@
 // Mirrors src/breakfix/core/models.py (RunReport, RCA, Score) and the event stream.
 // tests/unit/test_dashboard_types.py fails if RunReport drifts from the Python model.
 
-export type Mode = 'live' | 'scripted' | 'noop'
+export type Mode = 'live' | 'pipeline' | 'solo' | 'scripted' | 'noop'
 
 /** GET /api/config */
 export interface ApiConfig {
@@ -67,6 +67,14 @@ export interface TriggerOutcome {
   response: string
 }
 
+export interface RegressionCheck {
+  present: boolean
+  fails_on_baseline: boolean
+  passes_on_patched: boolean
+  baseline_output: string
+  patched_output: string
+}
+
 export interface RunReport {
   run_id: string
   scenario_id: string
@@ -85,6 +93,8 @@ export interface RunReport {
   acceptance_output: string
   smoke_passed: boolean | null
   smoke_output: string
+  // Missing in reports recorded before breakfix checked the agents' own test.
+  regression?: RegressionCheck | null
   score: Score | null
   usage: { cost_usd: number; turns: number; tool_calls: number; duration_s: number }
   error: string | null
