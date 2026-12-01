@@ -14,6 +14,12 @@ export interface ScenarioSummary {
   id: string
   title: string
   severity: string
+  /** Plain language: what changed outside the app (never the root cause). */
+  upstream_change: string
+  /** Plain language: what the customer or user sees. */
+  customer_impact: string
+  /** Present in the demo's scenarios.json; absent from the live API (one pack at a time). */
+  pack?: string
 }
 
 export interface Evidence {
@@ -57,6 +63,8 @@ export interface TriggerOutcome {
   expected_status: number | null
   correlation_id: string
   symptom: boolean
+  /** Truncated response body on the shipped code; empty for older recordings. */
+  response: string
 }
 
 export interface RunReport {

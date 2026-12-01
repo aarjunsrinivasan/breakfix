@@ -137,3 +137,104 @@ blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent);
   border-radius: 6px;
   background: color-mix(in srgb, CanvasText 6%, transparent);
 }
+
+/* ---- narrative layer ------------------------------------------------------ */
+.help { text-decoration: underline dotted; text-decoration-color: var(--muted); cursor: help; }
+tr[title] td.help { text-decoration: underline dotted; text-decoration-color: var(--muted); }
+.card button.primary { margin-top: 8px; }
+.card button.ghost { margin-left: auto; background: transparent; color: var(--accent); border-color: var(--line); }
+.pill.muted { color: var(--muted); font-weight: 400; }
+.pill.live { color: var(--accent); border-color: currentColor; }
+.link { color: var(--accent); text-decoration: none; }
+.link:hover { text-decoration: underline; }
+
+.explainer .lead { font-size: 1.02rem; max-width: 70ch; }
+.steps { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; }
+.steps li p { margin: 2px 0 0; max-width: 60ch; }
+.steps .num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 0.8rem; font-weight: 700; color: #fff; background: var(--phase, var(--accent));
+}
+.steps.compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.steps.compact li {
+  align-items: center; font-weight: 600; font-size: 0.85rem; padding: 6px 10px; border-radius: 8px;
+  background: var(--card); border: 1px solid var(--line); cursor: help;
+}
+.steps.compact .num { width: 20px; height: 20px; font-size: 0.72rem; }
+@media (max-width: 900px) { .steps.compact { grid-template-columns: repeat(2, 1fr); } }
+
+.phase-break { --phase: var(--lane-harness); }
+.phase-reproduce { --phase: var(--bad); }
+.phase-diagnose { --phase: var(--lane-debugger); }
+.phase-fix { --phase: var(--lane-fixer); }
+.phase-grade { --phase: var(--ok); }
+
+.story { display: flex; flex-direction: column; gap: 10px; }
+.phase { border-left: 4px solid var(--phase); padding: 10px 14px; }
+.phase summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+.phase summary::-webkit-details-marker { display: none; }
+.phase summary .num {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 0.75rem; font-weight: 700; color: #fff; background: var(--phase);
+}
+.phase summary .blurb { flex: 1 1 300px; }
+.phase summary .t { font-variant-numeric: tabular-nums; }
+.phase[open] summary { margin-bottom: 8px; }
+.agents { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+.chip { font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--lane); color: var(--lane); cursor: help; }
+.chip code { color: var(--muted); }
+.facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 0.9rem; }
+.facts blockquote { margin-top: 4px; }
+.body {
+  margin: 4px 0 0; padding: 8px 10px; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--fg) 4%, transparent); border-radius: 6px; max-height: 220px; overflow: auto;
+}
+
+.before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .before-after { grid-template-columns: 1fr; } }
+.pane { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.pane h4, .diff-head, .pack-head { margin: 0 0 6px; font-size: 0.9rem; }
+.pane h4 .small, .diff-head .small { font-weight: 400; }
+.pane p { margin: 4px 0; }
+.diff-head { margin-top: 14px; }
+.pack-head { margin-top: 12px; color: var(--muted); font-weight: 600; }
+
+.scenarios li.scenario { display: block; }
+.scenario-head { display: flex; align-items: center; gap: 6px; }
+.scenario-head button { margin-left: auto; }
+.scenario p { margin: 4px 0 0; }
+.scenario code { display: block; margin-top: 4px; }
+.recipe { margin: 6px 0 10px; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.log-toggle { margin: 2px 0; }
+.table thead th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+
+/* ---- run status bar, progress, replay controls ------------------------------- */
+.status-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+  border-left: 4px solid var(--accent);
+}
+.status-bar.ok { border-left-color: var(--ok); }
+.status-bar.bad { border-left-color: var(--bad); }
+.status-bar .expect { flex-basis: 100%; }
+.status-bar .controls { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+.status-bar .controls .speeds { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.status-bar .controls .speeds button { border: 0; border-radius: 0; padding: 3px 8px; }
+.status-bar .controls .speeds button.on { background: var(--accent); color: #fff; }
+.status-bar button.ghost {
+  margin: 0; padding: 3px 10px; font-size: 0.85rem; background: transparent; color: var(--accent);
+  border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+.progress { flex-basis: 100%; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 8%, transparent); overflow: hidden; }
+.progress div { height: 100%; background: var(--accent); transition: width 0.3s; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.pill.pulse { animation: pulse 1.4s ease-in-out infinite; }
+.steps.compact li.current { border-color: var(--phase); box-shadow: inset 0 0 0 1px var(--phase); }
+.steps.compact li.current .now { margin-left: auto; font-size: 0.68rem; text-transform: uppercase; color: var(--phase); }
+.table-note { font-size: 0.78rem; color: var(--muted); margin: 6px 0 0; }
+.table .pill { font-size: 0.72rem; padding: 1px 7px; }
+.table td.num .pill { white-space: nowrap; }
+.banner.dismiss { display: flex; gap: 10px; align-items: center; }
+.banner.dismiss button { margin-left: auto; }
+.side .banner { flex-basis: auto; }

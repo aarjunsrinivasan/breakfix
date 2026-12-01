@@ -1,4 +1,5 @@
 import { api } from '../api'
+import { scoreLabel } from '../labels'
 import type { RunReport } from '../types'
 
 function TestResult({ value }: { value: boolean | null }) {
@@ -31,12 +32,12 @@ export function RunReportView({ report }: { report: RunReport }) {
           )}
         </header>
         <dl className="stats">
-          <div>
-            <dt>Hidden acceptance</dt>
+          <div title={scoreLabel('fix_verified_hidden_tests').help}>
+            <dt className="help">Hidden tests</dt>
             <TestResult value={report.acceptance_passed} />
           </div>
-          <div>
-            <dt>Smoke (no regressions)</dt>
+          <div title={scoreLabel('no_regressions').help}>
+            <dt className="help">Nothing else broke</dt>
             <TestResult value={report.smoke_passed} />
           </div>
           <div>
@@ -47,8 +48,8 @@ export function RunReportView({ report }: { report: RunReport }) {
             <dt>Duration</dt>
             <dd>{usage.duration_s}s</dd>
           </div>
-          <div>
-            <dt>Tool calls</dt>
+          <div title="Every tool call an agent made: file reads, searches, backend queries, test runs.">
+            <dt className="help">Tool calls</dt>
             <dd>{usage.tool_calls}</dd>
           </div>
         </dl>
@@ -57,8 +58,8 @@ export function RunReportView({ report }: { report: RunReport }) {
           <table className="table">
             <tbody>
               {score.items.map((item) => (
-                <tr key={item.name}>
-                  <td>{item.name.replaceAll('_', ' ')}</td>
+                <tr key={item.name} title={scoreLabel(item.name).help}>
+                  <td className="help">{scoreLabel(item.name).label}</td>
                   <td className="num">
                     {item.points}/{item.max_points}
                   </td>
@@ -73,16 +74,20 @@ export function RunReportView({ report }: { report: RunReport }) {
       {rca && (
         <section className="card">
           <header className="card-head">
-            <h3>Root-cause analysis</h3>
-            <span className="pill">{rca.category}</span>
-            <span className="pill">{rca.component}</span>
+            <h3>Root cause, as the agents reported it</h3>
+            <span className="pill" title="Category from the pack's fixed list">
+              {rca.category.replaceAll('_', ' ')}
+            </span>
+            <span className="pill" title="Component the agents blame">
+              {rca.component}
+            </span>
             <span className="muted">confidence {Math.round(rca.confidence * 100)}%</span>
           </header>
           <p className="lead">{rca.summary}</p>
           <dl className="rca">
             <dt>Root cause</dt>
             <dd>{rca.root_cause}</dd>
-            <dt>Trigger</dt>
+            <dt>What changed</dt>
             <dd>{rca.trigger}</dd>
             <dt>Fix</dt>
             <dd>{rca.fix_summary}</dd>
@@ -112,20 +117,6 @@ export function RunReportView({ report }: { report: RunReport }) {
         </section>
       )}
 
-      <section className="card">
-        <header className="card-head">
-          <h3>Fix (diff vs. shipped code)</h3>
-        </header>
-        <pre className="diff">
-          {report.fix_diff
-            ? report.fix_diff.split('\n').map((line, i) => (
-                <span key={i} className={line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : ''}>
-                  {line + '\n'}
-                </span>
-              ))
-            : '(no changes)'}
-        </pre>
-      </section>
     </>
   )
 }

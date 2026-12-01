@@ -56,7 +56,8 @@ const live = {
 }
 
 const demo: typeof live = {
-  config: async () => ({ pack: 'sap_p2p', modes: [], services: [] }),
+  // Recorded runs may come from several packs; the scenario list carries each one's pack.
+  config: async () => ({ pack: '', modes: [], services: [] }),
   services: async () => ({}),
   scenarios: () => request<ScenarioSummary[]>(`${DEMO_BASE}/scenarios.json`),
   runs: () => request<Scoreboard>(`${DEMO_BASE}/index.json`),

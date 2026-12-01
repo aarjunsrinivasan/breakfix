@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'react'
+import { roleOf } from '../labels'
 import type { AgentEvent } from '../types'
-
-const AGENT_CLASS: Record<string, string> = {
-  harness: 'lane-harness',
-  'incident-commander': 'lane-commander',
-  'code-fixer': 'lane-fixer',
-  'sap-debugger': 'lane-debugger',
-  'test-verifier': 'lane-verifier',
-  oracle: 'lane-harness',
-  baseline: 'lane-harness',
-}
 
 const HIDDEN = new Set(['cli_stderr'])
 
@@ -28,7 +19,7 @@ function describe(e: AgentEvent): { label: string; text: string; badge?: Badge }
     case 'run_started':
       return { label: 'run started', text: `${str(e.scenario)} · mode ${str(e.mode)}` }
     case 'faults_injected':
-      return { label: 'environment', text: `${str(e.count)} environmental change(s) injected` }
+      return { label: 'break', text: `${str(e.count)} upstream change(s) switched on` }
     case 'trigger':
       return {
         label: 'reproduce',
@@ -40,7 +31,7 @@ function describe(e: AgentEvent): { label: string; text: string; badge?: Badge }
     case 'agent_started':
       return { label: 'agent started', text: `model ${str(e.model)}` }
     case 'assistant_text':
-      return { label: 'thinks', text: str(e.text) }
+      return { label: 'says', text: str(e.text) }
     case 'tool_call':
       return {
         label: toolName(e.tool),
@@ -52,26 +43,26 @@ function describe(e: AgentEvent): { label: string; text: string; badge?: Badge }
     case 'tool_error':
       return { label: 'tool error', text: str(e.error), badge: 'bad' }
     case 'a2a_task_received':
-      return { label: 'A2A task', text: `task ${str(e.task_id)}` }
+      return { label: 'task received', text: `task ${str(e.task_id)}` }
     case 'a2a_delegate':
-      return { label: `A2A → ${str(e.to)}`, text: str(e.request) }
+      return { label: `asks ${str(e.to)}`, text: str(e.request) }
     case 'a2a_update':
-      return { label: 'A2A status', text: str(e.text) }
+      return { label: 'progress', text: str(e.text) }
     case 'a2a_result':
-      return { label: 'A2A result', text: `${str(e.state)} · ${str(e.text)}`, badge: 'ok' }
+      return { label: 'answers', text: `${str(e.state)} · ${str(e.text)}`, badge: 'ok' }
     case 'subagent_invoked':
-      return { label: `sub-agent → ${str(e.subagent)}`, text: str(e.description) }
+      return { label: `hands off to ${str(e.subagent)}`, text: str(e.description) }
     case 'agent_finished':
       return {
         label: 'agent finished',
         text: `${str(e.turns)} turns · ${str(e.tool_calls)} tools (${str(e.denied_calls)} denied) · $${Number(e.cost_usd ?? 0).toFixed(2)} · ${str(e.duration_s)}s`,
       }
     case 'rca_submitted':
-      return { label: 'RCA submitted', text: str((e.rca as { summary?: string } | undefined)?.summary), badge: 'ok' }
+      return { label: 'root-cause report', text: str((e.rca as { summary?: string } | undefined)?.summary), badge: 'ok' }
     case 'graded':
       return {
         label: 'graded',
-        text: `hidden acceptance ${e.acceptance ? 'passed' : 'failed'} · smoke ${e.smoke ? 'passed' : 'failed'} · score ${str(e.score)}`,
+        text: `hidden tests ${e.acceptance ? 'passed' : 'failed'} · nothing else broke: ${e.smoke ? 'yes' : 'no'} · score ${str(e.score)}`,
         badge: e.passed ? 'ok' : 'bad',
       }
     case 'run_finished':
@@ -94,9 +85,9 @@ export function Timeline({ events }: { events: AgentEvent[] }) {
   return (
     <section className="card">
       <header className="card-head">
-        <h3>Agent timeline</h3>
+        <h3>Raw event log</h3>
         <span className="muted">
-          {tools.length} tool calls · {denied} blocked by policy
+          every tool call, in order · {tools.length} tool calls · {denied} blocked by policy
         </span>
         <label className="toggle">
           <input type="checkbox" checked={showResults} onChange={(e) => setShowResults(e.target.checked)} />
@@ -107,7 +98,7 @@ export function Timeline({ events }: { events: AgentEvent[] }) {
         {visible.map((e, i) => {
           const d = describe(e)
           return (
-            <li key={i} className={AGENT_CLASS[e.agent] ?? 'lane-harness'}>
+            <li key={i} className={`lane-${roleOf(e.agent)}`}>
               <span className="t">+{(e.ts - t0).toFixed(1)}s</span>
               <span className="agent">{e.agent}</span>
               <span className="label">
