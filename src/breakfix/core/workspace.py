@@ -21,6 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .models import RegressionCheck
 from .pack import ScenarioPack
 
 APP_PATH_ENV = "BREAKFIX_APP_PATH"
@@ -139,3 +140,56 @@ def run_pytest(
     )
     output = (proc.stdout + proc.stderr)[-4000:]
     return proc.returncode == 0, output
+
+
+# pytest exit codes: 0 all passed, 1 some tests failed, 5 no tests collected.
+PYTEST_FAILED, PYTEST_NO_TESTS = 1, 5
+
+
+def run_workspace_tests(
+    ws: Path, target: str, app: str = "patched", timeout: int = 300
+) -> tuple[int, str]:
+    """Run tests from the workspace (e.g. the agents' tests_regression) exactly as the agents
+    were told to, with the workspace's own conftest and ``--app baseline|patched`` switch.
+    Agent-written code, so it runs in a clean subprocess with no secrets in its environment."""
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            target,
+            "-q",
+            "--app",
+            app,
+            "-c",
+            str(ws / "pytest.ini"),
+            "--rootdir",
+            str(ws),
+            "-p",
+            "no:cacheprovider",
+        ],
+        cwd=ws,
+        env=safe_env(),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    return proc.returncode, (proc.stdout + proc.stderr)[-4000:]
+
+
+def check_regression_test(ws: Path) -> RegressionCheck:
+    """Run the agents' tests_regression against the original and the patched app."""
+    if not any((ws / "tests_regression").glob("test_*.py")):
+        return RegressionCheck()
+    base_rc, base_out = run_workspace_tests(ws, "tests_regression", app="baseline")
+    if base_rc == PYTEST_NO_TESTS:
+        return RegressionCheck(baseline_output=base_out)
+    patched_rc, patched_out = run_workspace_tests(ws, "tests_regression", app="patched")
+    return RegressionCheck(
+        present=True,
+        # Exit code 1 means tests ran and failed; import or collection errors (2-4) don't count.
+        fails_on_baseline=base_rc == PYTEST_FAILED,
+        passes_on_patched=patched_rc == 0,
+        baseline_output=base_out,
+        patched_output=patched_out,
+    )

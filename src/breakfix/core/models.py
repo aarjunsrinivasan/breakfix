@@ -8,8 +8,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, Field
 
-Mode = Literal["live", "scripted", "noop"]
-MODES: tuple[Mode, ...] = ("live", "scripted", "noop")
+# live = Incident Commander routes; pipeline = Python routes; solo = one agent does it all.
+Mode = Literal["live", "pipeline", "solo", "scripted", "noop"]
+MODES: tuple[Mode, ...] = ("live", "pipeline", "solo", "scripted", "noop")
 
 
 class Taxonomy(BaseModel):
@@ -184,6 +185,21 @@ class RunUsage(BaseModel):
 RunStatus = Literal["running", "completed", "failed", "invalid"]
 
 
+class RegressionCheck(BaseModel):
+    """The harness re-runs the agents' own regression test instead of trusting their report.
+    A valid test fails on the original code and passes on the patched code. Not scored."""
+
+    present: bool = False
+    fails_on_baseline: bool = False
+    passes_on_patched: bool = False
+    baseline_output: str = ""
+    patched_output: str = ""
+
+    @property
+    def valid(self) -> bool:
+        return self.present and self.fails_on_baseline and self.passes_on_patched
+
+
 class RunReport(BaseModel):
     run_id: str
     scenario_id: str
@@ -202,6 +218,7 @@ class RunReport(BaseModel):
     acceptance_output: str = ""
     smoke_passed: bool | None = None
     smoke_output: str = ""
+    regression: RegressionCheck | None = None
     score: Score | None = None
     usage: RunUsage = Field(default_factory=RunUsage)
     error: str | None = None

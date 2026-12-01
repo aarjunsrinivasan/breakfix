@@ -42,7 +42,7 @@ def client(monkeypatch, tmp_path):
 
 def test_config_and_scenarios(client):
     c, _, _ = client
-    assert c.get("/api/config").json()["modes"] == ["live", "scripted", "noop"]
+    assert c.get("/api/config").json()["modes"] == ["live", "pipeline", "solo", "scripted", "noop"]
     assert c.get("/api/scenarios").json() == [
         {
             "id": "wrong_sum",

@@ -3,6 +3,7 @@ version: 1
 
 agents:
   sap-debugger:
+    role: diagnoser
     description: SAP integration debugger - correlates portal symptoms with SAP OData behaviour.
     transport: a2a
     port: 9101
@@ -23,6 +24,7 @@ agents:
         tags: [sap, mm, p2p, three-way-match]
 
   test-verifier:
+    role: verifier
     description: Writes a regression test for the incident and runs regression + smoke suites against a patched workspace.
     transport: a2a
     port: 9102

@@ -1,6 +1,7 @@
 version: 1
 agents:
   calc-debugger:
+    role: diagnoser
     description: Diagnoses calculator bugs.
     transport: a2a
     port: 9201

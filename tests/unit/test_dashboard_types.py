@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from breakfix.core.models import RCA, RunReport, Score, TriggerOutcome
+from breakfix.core.models import RCA, RegressionCheck, RunReport, Score, TriggerOutcome
 
 TYPES = Path(__file__).resolve().parents[2] / "dashboard" / "src" / "types.ts"
 
@@ -16,6 +16,6 @@ def ts_fields(interface: str) -> set[str]:
     return set(re.findall(r"^  (\w+)\??:", body.group(1), re.M))
 
 
-@pytest.mark.parametrize("model", [RunReport, RCA, Score, TriggerOutcome])
+@pytest.mark.parametrize("model", [RunReport, RCA, Score, TriggerOutcome, RegressionCheck])
 def test_ts_interface_matches_model(model):
     assert ts_fields(model.__name__) == set(model.model_fields)

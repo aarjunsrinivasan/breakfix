@@ -26,13 +26,20 @@ app = typer.Typer(
 
 class ModeChoice(StrEnum):
     live = "live"
+    pipeline = "pipeline"
+    solo = "solo"
     scripted = "scripted"
     noop = "noop"
 
 
 ModeOpt = Annotated[
     ModeChoice,
-    typer.Option("--mode", "-m", help="live = Claude agents, scripted = reference fix, noop"),
+    typer.Option(
+        "--mode",
+        "-m",
+        help="live = commander-led agents, pipeline = Python-routed agents, "
+        "solo = one agent, scripted = reference fix, noop = do nothing",
+    ),
 ]
 
 

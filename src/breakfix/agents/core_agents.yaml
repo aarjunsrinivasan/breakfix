@@ -8,6 +8,7 @@
 #   write_roots   : path roots the agent may modify
 #   bash_allow    : allowed command prefixes for Bash (no chaining, redirection or expansion)
 #   a2a           : remote agents it may delegate to (empty = all A2A agents of the pack)
+#   role          : diagnoser | verifier (pack specialists; exactly one diagnoser per pack)
 #   {app_dir}     : the pack's app folder inside the workspace
 version: 1
 

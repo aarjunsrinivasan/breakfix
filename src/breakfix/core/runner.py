@@ -7,19 +7,39 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Protocol
 
 import httpx
 
-from breakfix.agents.commander import Incident, IncidentCommander
+from breakfix.agents.commander import CommanderResult, Incident, IncidentCommander
 from breakfix.agents.events import EventSink, summarize
+from breakfix.agents.pipeline import IncidentPipeline, SoloResponder
 from breakfix.telemetry.store import TelemetryStore
 
 from .config import Settings, get_settings
 from .evaluator import score_run
-from .models import RCA, Evidence, Mode, RunReport, RunUsage, Scenario, TriggerOutcome
+from .models import (
+    RCA,
+    Evidence,
+    Mode,
+    RunReport,
+    RunUsage,
+    Scenario,
+    TriggerOutcome,
+)
 from .pack import EnvironmentAdmin, ScenarioPack, load_pack
 from .reports import write_run_report
-from .workspace import apply_patch, create_workspace, run_pytest, workspace_diff
+from .workspace import (
+    apply_patch,
+    check_regression_test,
+    create_workspace,
+    run_pytest,
+    workspace_diff,
+)
+
+
+class Responder(Protocol):
+    async def run(self, incident: Incident) -> CommanderResult: ...
 
 
 def new_run_id(scenario_id: str) -> str:
@@ -49,6 +69,11 @@ class ScenarioRunner:
         self.commander_factory = commander_factory or (
             lambda sink: IncidentCommander(self.pack, sink)
         )
+        self.responder_factories: dict[str, Callable[[EventSink], Responder]] = {
+            "live": self.commander_factory,
+            "pipeline": lambda sink: IncidentPipeline(self.pack, sink),
+            "solo": lambda sink: SoloResponder(self.pack, sink),
+        }
 
     async def aclose(self) -> None:
         await self.app.aclose()
@@ -168,20 +193,19 @@ class ScenarioRunner:
     async def _respond(
         self, mode: Mode, scenario: Scenario, incident: Incident, report: RunReport, sink: EventSink
     ) -> None:
-        if mode == "live":
-            result = await self.commander_factory(sink).run(incident)
+        if mode in ("live", "pipeline", "solo"):
+            result = await self.responder_factories[mode](sink).run(incident)
             report.rca = result.rca
             cost = result.run.cost_usd if result.run else 0.0
             tool_calls = result.run.tool_calls if result.run else 0
+            turns = result.run.turns if result.run else 0
             for d in result.delegations:
                 usage = (d.get("data") or {}).get("usage") or {}
                 cost += float(usage.get("cost_usd", 0))
                 tool_calls += int(usage.get("tool_calls", 0))
-            report.usage = RunUsage(
-                cost_usd=round(cost, 4),
-                turns=result.run.turns if result.run else 0,
-                tool_calls=tool_calls,
-            )
+                if result.run is None:  # no orchestrating agent: count the specialists' turns
+                    turns += int(usage.get("turns", 0))
+            report.usage = RunUsage(cost_usd=round(cost, 4), turns=turns, tool_calls=tool_calls)
         elif mode == "scripted":
             # Oracle responder: proves the harness + graders work end-to-end without an LLM.
             apply_patch(incident.workspace, scenario.reference_fix_path)
@@ -220,6 +244,7 @@ class ScenarioRunner:
         report.smoke_passed, report.smoke_output = run_pytest(
             [pack.acceptance_dir / pack.smoke_test], app, pack.acceptance_dir
         )
+        report.regression = check_regression_test(workspace)
         trace_ids = {
             t["trace_id"] for t in self.telemetry.find_traces(report.symptom_correlation_id or "")
         }
@@ -231,4 +256,5 @@ class ScenarioRunner:
             smoke=report.smoke_passed,
             score=report.score.total,
             passed=report.score.passed,
+            regression_test_valid=report.regression.valid,
         )

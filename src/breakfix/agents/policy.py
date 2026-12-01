@@ -43,6 +43,9 @@ class AgentPolicy(BaseModel):
     description: str
     transport: Literal["in-process", "subagent", "a2a"]
     port: int | None = None  # A2A agents only
+    # Job in the incident workflow. The commander and the pipeline find agents by role,
+    # never by their position in agents.yaml.
+    role: Literal["diagnoser", "verifier"] | None = None
     builtin_tools: list[str] = Field(default_factory=list)
     mcp_tools: dict[str, list[str]] = Field(default_factory=dict)
     read_roots: list[str] = Field(default_factory=list)

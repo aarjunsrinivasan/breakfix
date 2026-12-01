@@ -134,7 +134,18 @@ class ScenarioPack:
         commander = merged["incident-commander"]
         if not commander.a2a:
             commander.a2a = [n for n, p in merged.items() if p.transport == "a2a"]
+        for role, required in (("diagnoser", True), ("verifier", False)):
+            found = [n for n, p in merged.items() if p.role == role]
+            if len(found) > 1 or (required and not found):
+                need = "exactly one" if required else "at most one"
+                raise ValueError(
+                    f"{self.name}: agents.yaml needs {need} '{role}' agent, got {found}"
+                )
         return merged
+
+    def agent_for_role(self, role: str) -> str | None:
+        """Name of the agent with this role (``diagnoser`` or ``verifier``), if any."""
+        return next((n for n, p in self.registry.items() if p.role == role), None)
 
 
 def _resolve(spec: str) -> type[ScenarioPack]:

@@ -59,9 +59,14 @@ class MyPack(ScenarioPack):
 `agents/core_agents.yaml`; the commander delegates to every `transport: a2a` agent you
 declare. `{workspace}` and `{app_dir}` are substituted per run.
 
+Give each specialist a `role` so breakfix knows its job. A pack needs exactly one
+`role: diagnoser` (finds the root cause) and may have one `role: verifier` (writes the
+regression test). The order of agents in the file does not matter.
+
 ```yaml
 agents:
   payments-debugger:
+    role: diagnoser
     description: Diagnoses payment integration failures.
     transport: a2a
     port: 9111

@@ -60,6 +60,36 @@ def _text(payload: Any, *, error: bool = False) -> dict[str, Any]:
     return out
 
 
+def incident_tools(
+    incident: Incident, state: CommanderResult, pack: ScenarioPack, sink: EventSink, owner: str
+) -> tuple[Any, Any]:
+    """``get_incident`` and ``submit_rca``: shared by the commander and the solo agent."""
+
+    @tool("get_incident", "Get the incident ticket being worked on.", {})
+    async def get_incident(args: dict[str, Any]) -> dict[str, Any]:
+        return _text(incident.ticket())
+
+    taxonomy = pack.taxonomy
+
+    @tool(
+        "submit_rca",
+        "Submit the final root-cause analysis. Call exactly once, at the end.",
+        rca_json_schema(taxonomy),
+    )
+    async def submit_rca(args: dict[str, Any]) -> dict[str, Any]:
+        try:
+            rca = RCA.model_validate(args)
+        except ValidationError as exc:
+            return _text(f"Invalid RCA, fix and resubmit: {exc}", error=True)
+        if errors := taxonomy.check(rca.category, rca.component):
+            return _text(f"Invalid RCA, fix and resubmit: {'; '.join(errors)}", error=True)
+        state.rca = rca
+        sink.emit("rca_submitted", owner, rca=rca.model_dump(mode="json"))
+        return _text("RCA recorded. You are done.")
+
+    return get_incident, submit_rca
+
+
 class IncidentCommander:
     def __init__(
         self, pack: ScenarioPack, sink: EventSink, remote: RemoteAgents | None = None
@@ -75,10 +105,6 @@ class IncidentCommander:
 
     def _build_incident_server(self, incident: Incident, state: CommanderResult) -> Any:
         sink, remote = self.sink, self.remote
-
-        @tool("get_incident", "Get the incident ticket being worked on.", {})
-        async def get_incident(args: dict[str, Any]) -> dict[str, Any]:
-            return _text(incident.ticket())
 
         @tool("list_remote_agents", "List remote A2A agents (from their Agent Cards).", {})
         async def list_remote_agents(args: dict[str, Any]) -> dict[str, Any]:
@@ -134,25 +160,9 @@ class IncidentCommander:
                 }
             )
 
-        taxonomy = self.pack.taxonomy
-        rca_schema = rca_json_schema(taxonomy)
-
-        @tool(
-            "submit_rca",
-            "Submit the final root-cause analysis. Call exactly once, at the end.",
-            rca_schema,
+        get_incident, submit_rca = incident_tools(
+            incident, state, self.pack, sink, "incident-commander"
         )
-        async def submit_rca(args: dict[str, Any]) -> dict[str, Any]:
-            try:
-                rca = RCA.model_validate(args)
-            except ValidationError as exc:
-                return _text(f"Invalid RCA, fix and resubmit: {exc}", error=True)
-            if errors := taxonomy.check(rca.category, rca.component):
-                return _text(f"Invalid RCA, fix and resubmit: {'; '.join(errors)}", error=True)
-            state.rca = rca
-            sink.emit("rca_submitted", "incident-commander", rca=rca.model_dump(mode="json"))
-            return _text("RCA recorded. You are done.")
-
         return create_sdk_mcp_server(
             "incident", "1.0.0", [get_incident, list_remote_agents, delegate_to_agent, submit_rca]
         )
@@ -166,7 +176,13 @@ class IncidentCommander:
             tools=list(self.fixer_policy.builtin_tools),
         )
         team = {n: self.pack.registry[n].description for n in self.policy.a2a}
-        system_prompt = commander_prompt(context(self.pack.domain_brief, app_dir), team, app_dir)
+        system_prompt = commander_prompt(
+            context(self.pack.domain_brief, app_dir),
+            team,
+            app_dir,
+            diagnoser=self.pack.agent_for_role("diagnoser") or "",
+            verifier=self.pack.agent_for_role("verifier"),
+        )
         prompt = (
             f"New incident {incident.run_id} ({incident.severity}): {incident.title}\n\n"
             f"User report:\n{incident.report}\n\nWork it to resolution and submit the RCA."

@@ -264,10 +264,12 @@ def main() -> None:
     parser.add_argument("--port", type=int, help="default: the agent's port in agents.yaml")
     parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args()
-    app = create_agent_app(args.agent)
     port = args.port or registry[args.agent].port
     if port is None:
         parser.error(f"no port for {args.agent}: pass --port or set it in agents.yaml")
+    # With --port, the Agent Card must advertise that port: clients send tasks to the URL
+    # in the card, so a stale card silently routes work to whatever agent owns the old port.
+    app = create_agent_app(args.agent, base_url=f"http://{args.host}:{port}" if args.port else None)
     uvicorn.run(app, host=args.host, port=port, log_level="warning")
 
 

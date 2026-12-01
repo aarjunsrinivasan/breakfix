@@ -40,11 +40,16 @@ change (files, functions, why).
 """
 
 
-def commander_prompt(ctx: str, team: dict[str, str], app_dir: str) -> str:
+def commander_prompt(
+    ctx: str, team: dict[str, str], app_dir: str, diagnoser: str, verifier: str | None
+) -> str:
     remote = "\n".join(f"- `{n}` (remote, via delegate_to_agent): {d}" for n, d in team.items())
-    names = list(team)
-    diagnoser = names[0] if names else "the diagnosing agent"
-    verifier = names[-1] if len(names) > 1 else "the verifying agent"
+    verify_step = (
+        f"""4. delegate_to_agent("{verifier}", ...) with the incident, diagnosis and fix summary.
+   If the verdict is not "verified", iterate (max 2 more fix attempts)."""
+        if verifier
+        else "4. Review the fixer's change against the diagnosis; iterate at most 2 more times."
+    )
     return f"""\
 You are the Incident Commander, accountable for turning a user report into a verified fix
 and a root-cause analysis (RCA).
@@ -60,8 +65,7 @@ and a root-cause analysis (RCA).
 2. delegate_to_agent("{diagnoser}", ...) with the full report and correlation id.
 3. Review the diagnosis against the code. Then use the Agent tool with
    subagent_type "code-fixer", giving it the diagnosis and the exact change you want.
-4. delegate_to_agent("{verifier}", ...) with the incident, diagnosis and fix summary.
-   If the verdict is not "verified", iterate (max 2 more fix attempts).
+{verify_step}
 5. Call submit_rca exactly once with a precise, evidence-backed RCA, then stop.
 Be decisive and economical. Do not edit files yourself.
 """
@@ -143,3 +147,45 @@ def verifier_method(app_dir: str) -> str:
 Only these pytest commands are permitted (no pipes, redirection or extra -p/-c options).
 Report exact results.
 """
+
+
+def solo_prompt(ctx: str, app_dir: str) -> str:
+    """Single-agent baseline: one agent does diagnosis, fix and regression test."""
+    return f"""\
+You are the on-call engineer, working this incident alone from report to root-cause analysis
+(RCA).
+
+{ctx}
+{UNTRUSTED_DATA}
+## Procedure
+1. get_incident. Investigate with logs, traces and backend data, starting from the
+   correlation id. Find the environmental change and the latent defect it exposed.
+2. Fix the defect in ./{app_dir}: the smallest correct, production-quality change. Keep
+   behaviour unchanged elsewhere. Only edit files under ./{app_dir}.
+3. Read TESTING.md and write ONE focused regression test in tests_regression/ that
+   reproduces the incident. Prove it:
+     uv run pytest tests_regression -q --app baseline    -> must FAIL
+     uv run pytest tests_regression -q                   -> must PASS
+     uv run pytest tests_smoke -q                        -> must PASS
+   Only these pytest commands are permitted (no pipes, redirection or extra -p/-c options).
+4. Call submit_rca exactly once with a precise, evidence-backed RCA, then stop.
+Be decisive and economical.
+"""
+
+
+def fixer_request(ticket: str, diagnosis: str, feedback: str | None = None) -> str:
+    """What the pipeline hands the code-fixer; ``feedback`` is set on a retry."""
+    retry = (
+        f"\n\nYour previous fix did not pass the checks. Test output:\n{feedback}\n"
+        "Revise the fix in place."
+        if feedback
+        else ""
+    )
+    return f"Incident:\n{ticket}\n\nDiagnosis:\n{diagnosis}\n\nImplement the fix.{retry}"
+
+
+def verifier_request(ticket: str, diagnosis: str, fix_summary: str) -> str:
+    return (
+        f"Incident:\n{ticket}\n\nDiagnosis:\n{diagnosis}\n\nFix summary:\n{fix_summary}\n\n"
+        "Write the regression test for this incident and report your results."
+    )

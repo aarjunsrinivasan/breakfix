@@ -26,6 +26,25 @@ def _e(value: Any) -> str:
     return html.escape(str(value if value is not None else ""))
 
 
+def _regression_html(r: RunReport) -> str:
+    c = r.regression
+    if c is None:
+        return ""
+    if not c.present:
+        return "<h2>Agents' regression test</h2><p class=muted>No regression test written.</p>"
+
+    def mark(ok: bool) -> str:
+        return f'<span class="{"pass" if ok else "fail"}">{"yes" if ok else "no"}</span>'
+
+    return f"""
+<h2>Agents' regression test (checked by breakfix, not scored)</h2>
+<table><tbody>
+<tr><th>Fails on the original code</th><td>{mark(c.fails_on_baseline)}</td></tr>
+<tr><th>Passes on the fixed code</th><td>{mark(c.passes_on_patched)}</td></tr>
+</tbody></table>
+<pre>{_e(c.baseline_output)}</pre><pre>{_e(c.patched_output)}</pre>"""
+
+
 def render_run_html(r: RunReport) -> str:
     verdict = (
         f'<span class="{"pass" if r.score.passed else "fail"}">'
@@ -80,6 +99,7 @@ def render_run_html(r: RunReport) -> str:
 <h2>Fix (diff)</h2><pre>{_e(r.fix_diff) or "(no changes)"}</pre>
 <h2>Hidden acceptance tests</h2><pre>{_e(r.acceptance_output)}</pre>
 <h2>Smoke suite</h2><pre>{_e(r.smoke_output)}</pre>
+{_regression_html(r)}
 </body></html>"""
 
 
@@ -110,6 +130,7 @@ def scoreboard(reports: list[RunReport]) -> dict[str, Any]:
                 "category": r.rca.category if r.rca else None,
                 "acceptance": r.acceptance_passed,
                 "smoke": r.smoke_passed,
+                "regression_test_valid": r.regression.valid if r.regression else None,
                 "cost_usd": r.usage.cost_usd,
                 "duration_s": r.usage.duration_s,
                 "tool_calls": r.usage.tool_calls,
