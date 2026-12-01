@@ -1,26 +1,74 @@
 [
  {
+  "id": "tier_codes",
+  "title": "Gold and silver members lose their free checked bags",
+  "severity": "P2",
+  "upstream_change": "The loyalty platform migration now returns membership tiers in upper case (GOLD, SILVER) instead of lower case.",
+  "customer_impact": "Gold and silver members are told their free checked bags are not free and get charged $50 per bag.",
+  "pack": "tau_airline"
+ },
+ {
+  "id": "utc_timestamps",
+  "title": "Old bookings reported as inside the 24-hour cancellation window",
+  "severity": "P2",
+  "upstream_change": "The reservations system upgrade now returns booking timestamps in UTC with a trailing Z.",
+  "customer_impact": "Bookings made 24 to 29 hours ago are wrongly reported as still cancellable for a full refund.",
+  "pack": "tau_airline"
+ },
+ {
+  "id": "fare_minor_units",
+  "title": "Bookings rejected and fares shown 100x too high",
+  "severity": "P1",
+  "upstream_change": "The fares provider's new pricing release returns prices in cents (12100) instead of dollars (121).",
+  "customer_impact": "Customer-service agents cannot complete bookings: paying the published fare is rejected with \"Payment amount does not add up\", and flight search shows fares 100x too high.",
+  "pack": "tau_airline"
+ },
+ {
   "id": "schema_drift",
-  "title": "Three-way match returns HTTP 500 for every purchase order"
+  "title": "Three-way match returns HTTP 500 for every purchase order",
+  "severity": "P1",
+  "upstream_change": "Purchase-order API v2 renamed the field NetPriceAmount to NetAmount.",
+  "customer_impact": "The three-way match page returns HTTP 500 for every purchase order.",
+  "pack": "sap_p2p"
  },
  {
   "id": "pagination_truncation",
-  "title": "Large purchase orders show missing lines in three-way match"
+  "title": "Large purchase orders show missing lines in three-way match",
+  "severity": "P2",
+  "upstream_change": "The SAP gateway lowered its maximum page size, so large result sets now arrive in several pages.",
+  "customer_impact": "Large purchase orders show only the first few lines (5 of 12) in the three-way match.",
+  "pack": "sap_p2p"
  },
  {
   "id": "uom_mismatch",
-  "title": "False quantity variance blocks invoice for fastener PO"
+  "title": "False quantity variance blocks invoice for fastener PO",
+  "severity": "P3",
+  "upstream_change": "Warehouse scanners started posting goods receipts in single units (EA) instead of boxes (BOX).",
+  "customer_impact": "A false quantity variance blocks the invoice for the fastener purchase order.",
+  "pack": "sap_p2p"
  },
  {
   "id": "scope_missing",
-  "title": "Part availability lookup broken for all materials"
+  "title": "Part availability lookup broken for all materials",
+  "severity": "P1",
+  "upstream_change": "The stock API now requires its own OAuth permission scope.",
+  "customer_impact": "Part availability is broken for all materials; the portal returns 502.",
+  "pack": "sap_p2p"
  },
  {
   "id": "latency_503",
-  "title": "Intermittent availability failures during peak hours"
+  "title": "Intermittent availability failures during peak hours",
+  "severity": "P2",
+  "upstream_change": "The stock service became slow and intermittently answers 503 Service Unavailable.",
+  "customer_impact": "Part availability lookups fail about two times out of three during peak hours.",
+  "pack": "sap_p2p"
  },
  {
   "id": "csrf_expiry",
-  "title": "Goods receipt posting fails for warehouse users"
+  "title": "Goods receipt posting fails for warehouse users",
+  "severity": "P2",
+  "upstream_change": "The SAP gateway shortened the lifetime of its CSRF security token.",
+  "customer_impact": "Warehouse users cannot post goods receipts; the portal returns a 502 error.",
+  "pack": "sap_p2p"
  }
 ]

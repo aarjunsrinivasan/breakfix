@@ -1,0 +1,145 @@
+{
+ "run_id": "fare_minor_units-20261130-234816-09fc",
+ "scenario_id": "fare_minor_units",
+ "scenario_title": "Bookings rejected and fares shown 100x too high",
+ "mode": "live",
+ "started_at": "2026-11-30T23:48:16+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-11-30T23:52:00+00:00",
+ "status": "completed",
+ "incident": "Since the fares provider's maintenance window this morning, customer-service agents cannot\ncomplete bookings. Paying the published fare ($121 for HAT069 JFK-SEA economy on May 20) is\nrejected with \"Payment amount does not add up\", flight search shows that seat at 12100, and\nflight changes fail with \"Gift card balance is not enough\". Nothing was deployed on the\ngateway. Reference: inc-09fc-1.\n",
+ "symptom_correlation_id": "inc-09fc-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/flights/search?origin=JFK&destination=SEA&date=2024-05-20",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-09fc-0",
+   "symptom": false,
+   "response": ""
+  },
+  {
+   "method": "POST",
+   "path": "/api/tools/book_reservation",
+   "status": 400,
+   "expected_status": 400,
+   "correlation_id": "inc-09fc-1",
+   "symptom": true,
+   "response": ""
+  }
+ ],
+ "rca": {
+  "summary": "After the fares provider's maintenance window, the PSS (\"inventory 2.0\") started returning flight-date fares as integer cents, flagged by a new sibling field price_unit:\"cents\". The gateway still read rec[\"prices\"][cabin] as dollars. As a result, booking totals were 100x too high ($121 economy priced at 12100, so correct payments were rejected), search showed 12100, and flight changes mixed cents fares with dollar gift-card balances. The fix converts fares back to dollars at the PSS client boundary.",
+  "category": "currency_unit_conversion",
+  "component": "airline_gateway",
+  "root_cause": "airline_gateway/pss_client.py (get_flight_date, get_flight, search_flights) passed PSS flight-date records through unchanged and never looked at the unit of prices. The docstring assumes \"prices (USD)\". tools.py adds rec[\"prices\"][cabin] directly into totals alongside dollar-denominated INSURANCE_FEE, BAG_FEE, stored reservation segment prices and gift-card balances: book_reservation (total_price vs paid), update_reservation_flights / _charge_update (delta vs gift-card balance), and search_direct_flight (passthrough). Once the PSS sent cents with price_unit:\"cents\", every fare was 100x too high: totals were 12100 instead of 121, search showed 12100, and fare-change deltas exceeded gift-card balances. The latent defect is that there was no unit normalisation and no fail-closed check at the PSS boundary.",
+  "trigger": "The PSS \"inventory 2.0\" release during the fares provider's maintenance window. Per the api_meta release note (api_version 2024.05, which did not change): \"fare amounts are now integers in minor currency units; see the price_unit field on each flight date\". The field name and shape of `prices` stayed the same, so the change was silent. The gateway was not deployed (baseline code is identical).",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "correlation_id inc-09fc-1, airline-gateway tool_rejected 23:48:17.063",
+    "detail": "\"Payment amount does not add up, total price is 12100, but paid 121\"; POST /api/tools/book_reservation -> 400"
+   },
+   {
+    "source": "trace",
+    "reference": "trace 2898a42fa51e5e2df6d36890dfb582f4",
+    "detail": "PSS calls users 200, reservations/HATHAT 404 (free-id probe), flights/HAT069/dates/2024-05-20 200, flights/HAT069 200. No PSS call failed; the rejection came from the gateway's own price calculation."
+   },
+   {
+    "source": "backend_data",
+    "reference": "GET /v1/flights/HAT069/dates/2024-05-20",
+    "detail": "prices {basic_economy:5100, economy:12100, business:23900}, price_unit:\"cents\". 12100 cents = the published $121 fare."
+   },
+   {
+    "source": "backend_data",
+    "reference": "PSS api_meta release_notes[0]",
+    "detail": "inventory 2.0: fare amounts now integers in minor currency units; see price_unit on each flight date. Gift-card amounts in /v1/users remain in dollars."
+   },
+   {
+    "source": "code",
+    "reference": "airline_gateway/pss_client.py:97-121",
+    "detail": "get_flight, get_flight_date and search_flights return the raw JSON and never read price_unit."
+   },
+   {
+    "source": "code",
+    "reference": "airline_gateway/tools.py:173-205, 287-304, 67-77, 106-107",
+    "detail": "Prices are used as dollars in book_reservation total_price, update_reservation_flights / _charge_update gift-card comparison, and search_direct_flight passthrough."
+   },
+   {
+    "source": "test",
+    "reference": "tests_regression/test_fare_minor_units.py",
+    "detail": "4 tests fail on baseline (12100 vs 121; prices 5100/12100/23900; 'Gift card balance is not enough'; unknown unit not rejected) and all 4 pass on the patched code. Smoke suite: 7 passed."
+   }
+  ],
+  "fix_summary": "Added _normalise_fares() in airline_gateway/pss_client.py and applied it in get_flight_date, in each entry of get_flight()[\"dates\"], and in each item of search_flights()[\"value\"]. Behaviour by price_unit: \"cents\"/\"minor\" -> prices divided by 100 (int when whole, else a 2-decimal float) and price_unit removed; missing or usd/dollars/major -> prices left as they are (backward compatible); any other unit -> PssError 502 unsupported_price_unit (fail closed); non-numeric minor-unit price -> PssError 502 invalid_price. All downstream tools now receive dollars again, the same unit as fees, gift cards and stored reservations.",
+  "files_changed": [
+   "airline_gateway/pss_client.py",
+   "tests_regression/test_fare_minor_units.py"
+  ],
+  "verification": "test-verifier verdict \"verified\". New tests_regression/test_fare_minor_units.py runs the in-process stack with the fares_minor_units fault and covers: (1) booking HAT069 economy 2024-05-20 paying 121 succeeds and stores price 121; (2) search_direct_flight JFK->SEA shows economy 121 / basic 51 / business 239 with no price_unit field; (3) update_reservation_flights on OBUT9V (HAT078 $146 -> HAT044 $148) paid by gift card charges $2 and the balance goes from 157 to 155; (4) price_unit \"yen\" raises PssError 502. Baseline: 4 failed. Patched: 4 passed. Smoke: 7 passed.",
+  "confidence": 0.95,
+  "follow_ups": [
+   "Delete the leftover scratch file tests_regression/test_zz_explore.py (it now holds only a comment) before merging.",
+   "Confirm with the PSS team whether stored reservation prices and payment_history were or will be migrated to cents (00GMVN still shows 900); if so, extend normalisation to reservation reads and writes.",
+   "Add tests for the invalid_price path and for get_flight dates normalisation on its own.",
+   "Ask the PSS team to bump api_version or require opt-in for breaking unit changes, and add contract tests/monitoring for unknown fields such as price_unit.",
+   "Consider using Decimal for monetary amounts throughout the gateway to avoid float rounding."
+  ]
+ },
+ "fix_diff": "--- a/airline_gateway/pss_client.py\n+++ b/airline_gateway/pss_client.py\n@@ -24,6 +24,39 @@\n     def __init__(self, status: int, code: str, message: str) -> None:\n         super().__init__(f\"PSS {status} {code}: {message}\")\n         self.status, self.code, self.message = status, code, message\n+\n+\n+_MAJOR_UNITS = frozenset({\"usd\", \"dollars\", \"major\"})\n+_MINOR_UNITS = frozenset({\"cents\", \"minor\"})\n+\n+\n+def _normalise_fares(rec: Record) -> Record:\n+    \"\"\"Return a flight-date record whose ``prices`` are in USD (major units).\n+\n+    PSS \"inventory 2.0\" started returning fares as integer minor units (cents) with a\n+    sibling ``price_unit`` field. The gateway contract is dollars, so convert here at the\n+    boundary and drop ``price_unit`` to keep the legacy record shape. Unknown units fail\n+    closed rather than risk mis-pricing a booking.\n+    \"\"\"\n+    if \"price_unit\" not in rec:\n+        return rec\n+    out = dict(rec)\n+    unit = out.pop(\"price_unit\")\n+    unit_key = str(unit).strip().lower()\n+    if unit_key in _MAJOR_UNITS:\n+        return out\n+    if unit_key not in _MINOR_UNITS:\n+        raise PssError(502, \"unsupported_price_unit\", f\"Unsupported price_unit {unit!r}\")\n+    prices = out.get(\"prices\")\n+    if isinstance(prices, dict):\n+        converted: dict[str, Any] = {}\n+        for cabin, amount in prices.items():\n+            if isinstance(amount, bool) or not isinstance(amount, (int, float)):\n+                raise PssError(502, \"invalid_price\", f\"Non-numeric price {amount!r} for {cabin}\")\n+            dollars = round(amount / 100, 2)\n+            converted[cabin] = int(dollars) if dollars.is_integer() else dollars\n+        out[\"prices\"] = converted\n+    return out\n \n \n class PssClient:\n@@ -96,6 +129,16 @@\n \n     async def get_flight(self, number: str) -> Record:\n         flight: Record = await self._call(\"GET\", f\"/v1/flights/{number}\", span=\"flights\")\n+        dates = flight.get(\"dates\")\n+        if isinstance(dates, dict):\n+            # PSS inventory 2.0 may return per-date prices in minor units (cents).\n+            flight = {\n+                **flight,\n+                \"dates\": {\n+                    d: _normalise_fares(v) if isinstance(v, dict) else v\n+                    for d, v in dates.items()\n+                },\n+            }\n         return flight\n \n     async def get_flight_date(self, number: str, date: str) -> Record:\n@@ -103,7 +146,8 @@\n         rec: Record = await self._call(\n             \"GET\", f\"/v1/flights/{number}/dates/{date}\", span=\"flights/dates\"\n         )\n-        return rec\n+        # PSS inventory 2.0 may return prices in minor units (cents); normalise to USD.\n+        return _normalise_fares(rec)\n \n     async def search_flights(\n         self,\n@@ -118,7 +162,8 @@\n         if leave_after:\n             params[\"leave_after\"] = leave_after\n         body = await self._call(\"GET\", \"/v1/flights\", span=\"flights/search\", params=params)\n-        return list(body[\"value\"])\n+        # PSS inventory 2.0 may return prices in minor units (cents); normalise to USD.\n+        return [_normalise_fares(item) for item in body[\"value\"]]\n \n     # ------------------------------------------------------------------ writes\n     async def adjust_seats(self, number: str, date: str, cabin: str, delta: int) -> None:\n",
+ "acceptance_passed": true,
+ "acceptance_output": "................                                                         [100%]\n16 passed in 8.61s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 1.07s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got currency_unit_conversion, expected currency_unit_conversion"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got airline_gateway, expected airline_gateway"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['price_unit', 'cents'] of ['price_unit', 'cents']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 1.2992,
+  "turns": 8,
+  "tool_calls": 49,
+  "duration_s": 223.8
+ },
+ "error": null
+}

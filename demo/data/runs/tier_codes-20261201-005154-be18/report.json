@@ -1,0 +1,70 @@
+{
+ "run_id": "tier_codes-20261201-005154-be18",
+ "scenario_id": "tier_codes",
+ "scenario_title": "Gold and silver members lose their free checked bags",
+ "mode": "noop",
+ "started_at": "2026-12-01T00:51:54+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-12-01T00:52:01+00:00",
+ "status": "completed",
+ "incident": "Since the loyalty platform migration last night, gold and silver members are told their\nchecked bags are not free. Adding 2 bags to reservation HXDUBJ (gold member, economy, one\npassenger) is rejected with \"Free bag allowance exceeded\", so agents are charging $50 per\nbag. Regular members look unaffected. Reference: inc-be18-1.\n",
+ "symptom_correlation_id": "inc-be18-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/reservations/HXDUBJ/baggage-allowance",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-be18-0",
+   "symptom": false,
+   "response": "{\"reservation_id\":\"HXDUBJ\",\"membership\":\"GOLD\",\"cabin\":\"economy\",\"passengers\":1,\"free_bags_per_passenger\":1,\"free_bags_total\":1,\"total_baggages\":0,\"nonfree_baggages\":0,\"fee_per_extra_bag\":50}"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tools/update_reservation_baggages",
+   "status": 422,
+   "expected_status": 422,
+   "correlation_id": "inc-be18-1",
+   "symptom": true,
+   "response": "{\"error\":\"Free bag allowance exceeded: 2 free bags requested, 1 allowed for a GOLD member in economy with 1 passenger(s)\",\"type\":\"policy\"}"
+  }
+ ],
+ "rca": null,
+ "fix_diff": "",
+ "acceptance_passed": false,
+ "acceptance_output": "ts = {'loyalty_tier_codes_v2': {}}\n\n    async def assert_replay_matches_oracle(task_id: str, faults: dict[str, dict[str, Any]]) -> None:\n        want_hash = await _oracle_hash(task_id)\n        codes, bodies, got_hash = await _run(task_id, faults, None)\n        failed = [\n            (a[\"name\"], c, b)\n            for a, c, b in zip(TASKS[task_id][\"actions\"], codes, bodies, strict=True)\n            if c != 200\n        ]\n>       assert not failed, f\"tau2 task {task_id}: tool calls failed: {failed}\"\n               ^^^^^^^^^^\nE       AssertionError: tau2 task 24: tool calls failed: [('book_reservation', 422, '{\"error\":\"Free bag allowance exceeded: 1 free bags requested, 0 allowed for a SILVER member in basic_economy with 1 passenger(s)\",\"type\":\"policy\"}')]\n\nsrc/breakfix/packs/tau_airline/acceptance/_tau2.py:47: AssertionError\n______________ test_tau2_task_replays_after_loyalty_migration[33] ______________\n\ntask_id = '33'\n\n    @pytest.mark.parametrize(\"task_id\", BAG_TASKS)\n    async def test_tau2_task_replays_after_loyalty_migration(task_id):\n>       await assert_replay_matches_oracle(task_id, FAULT)\n\nsrc/breakfix/packs/tau_airline/acceptance/test_tier_codes.py:17: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntask_id = '33', faults = {'loyalty_tier_codes_v2': {}}\n\n    async def assert_replay_matches_oracle(task_id: str, faults: dict[str, dict[str, Any]]) -> None:\n        want_hash = await _oracle_hash(task_id)\n        codes, bodies, got_hash = await _run(task_id, faults, None)\n        failed = [\n            (a[\"name\"], c, b)\n            for a, c, b in zip(TASKS[task_id][\"actions\"], codes, bodies, strict=True)\n            if c != 200\n        ]\n>       assert not failed, f\"tau2 task {task_id}: tool calls failed: {failed}\"\n               ^^^^^^^^^^\nE       AssertionError: tau2 task 33: tool calls failed: [('update_reservation_baggages', 422, '{\"error\":\"Free bag allowance exceeded: 2 free bags requested, 1 allowed for a GOLD member in economy with 1 passenger(s)\",\"type\":\"policy\"}')]\n\nsrc/breakfix/packs/tau_airline/acceptance/_tau2.py:47: AssertionError\n________________ test_baggage_allowance_unchanged_by_tier_codes ________________\n\n    async def test_baggage_allowance_unchanged_by_tier_codes():\n        async with make_stack(gateway_path=PRISTINE) as s:\n            want = [\n                (await s.gateway.get(f\"/api/reservations/{r}/baggage-allowance\")).json()\n                for r in RESERVATIONS\n            ]\n        async with make_stack(faults=FAULT) as s:\n            got = [\n                (await s.gateway.get(f\"/api/reservations/{r}/baggage-allowance\")).json()\n                for r in RESERVATIONS\n            ]\n        for w, g in zip(want, got, strict=True):\n>           assert g[\"free_bags_per_passenger\"] == w[\"free_bags_per_passenger\"], g\nE           AssertionError: {'reservation_id': 'YAX4DR', 'membership': 'GOLD', 'cabin': 'economy', 'passengers': 2, ...}\nE           assert 1 == 3\n\nsrc/breakfix/packs/tau_airline/acceptance/test_tier_codes.py:32: AssertionError\n=========================== short test summary info ============================\nFAILED src/breakfix/packs/tau_airline/acceptance/test_tier_codes.py::test_tau2_task_replays_after_loyalty_migration[17]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_tier_codes.py::test_tau2_task_replays_after_loyalty_migration[20]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_tier_codes.py::test_tau2_task_replays_after_loyalty_migration[21]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_tier_codes.py::test_tau2_task_replays_after_loyalty_migration[22]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_tier_codes.py::test_tau2_task_replays_after_loyalty_migration[24]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_tier_codes.py::test_tau2_task_replays_after_loyalty_migration[33]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_tier_codes.py::test_baggage_allowance_unchanged_by_tier_codes\n7 failed, 1 passed in 3.39s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 1.06s\n",
+ "score": {
+  "total": 5.0,
+  "max_total": 100.0,
+  "passed": false,
+  "items": [
+   {
+    "name": "rca_submitted",
+    "points": 0.0,
+    "max_points": 65.0,
+    "detail": "no RCA"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 0.0,
+    "max_points": 30.0,
+    "detail": "acceptance failed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 6.6
+ },
+ "error": null
+}

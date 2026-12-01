@@ -4,7 +4,7 @@
  "scenario_title": "Goods receipt posting fails for warehouse users",
  "mode": "scripted",
  "started_at": "2026-11-30T18:07:02+00:00",
- "pack": "",
+ "pack": "sap_p2p",
  "finished_at": "2026-11-30T18:07:09+00:00",
  "status": "completed",
  "incident": "Hayward warehouse (HAY1) cannot post goods receipts in the procurement portal since the\nSAP Basis maintenance window last night. The first receipt after a portal restart works,\nlater ones fail with \"Request failed (HTTP 502)\". Reference: inc-e8e6-2.\n",
@@ -16,7 +16,8 @@
    "status": 201,
    "expected_status": 201,
    "correlation_id": "inc-e8e6-0",
-   "symptom": false
+   "symptom": false,
+   "response": ""
   },
   {
    "method": "POST",
@@ -24,7 +25,8 @@
    "status": 502,
    "expected_status": 502,
    "correlation_id": "inc-e8e6-2",
-   "symptom": true
+   "symptom": true,
+   "response": ""
   }
  ],
  "rca": {

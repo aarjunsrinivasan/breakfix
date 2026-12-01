@@ -4,7 +4,7 @@
  "scenario_title": "Intermittent availability failures during peak hours",
  "mode": "scripted",
  "started_at": "2026-11-30T18:07:09+00:00",
- "pack": "",
+ "pack": "sap_p2p",
  "finished_at": "2026-11-30T18:07:17+00:00",
  "status": "completed",
  "incident": "Planners see the availability screen fail roughly two out of three times during the\nmorning shift; a manual refresh sometimes works. It is also slow. Reference: inc-4b24-0.\n",
@@ -16,7 +16,8 @@
    "status": 502,
    "expected_status": 502,
    "correlation_id": "inc-4b24-0",
-   "symptom": true
+   "symptom": true,
+   "response": ""
   },
   {
    "method": "GET",
@@ -24,7 +25,8 @@
    "status": 502,
    "expected_status": 502,
    "correlation_id": "inc-4b24-1",
-   "symptom": false
+   "symptom": false,
+   "response": ""
   },
   {
    "method": "GET",
@@ -32,7 +34,8 @@
    "status": 200,
    "expected_status": 200,
    "correlation_id": "inc-4b24-2",
-   "symptom": false
+   "symptom": false,
+   "response": ""
   }
  ],
  "rca": {

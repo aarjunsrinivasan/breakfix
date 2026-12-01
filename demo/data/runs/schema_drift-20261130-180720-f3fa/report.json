@@ -4,7 +4,7 @@
  "scenario_title": "Three-way match returns HTTP 500 for every purchase order",
  "mode": "scripted",
  "started_at": "2026-11-30T18:07:20+00:00",
- "pack": "",
+ "pack": "sap_p2p",
  "finished_at": "2026-11-30T18:07:22+00:00",
  "status": "completed",
  "incident": "Every three-way match in the portal fails with HTTP 500 since the S/4HANA support package\nupgrade over the weekend. Nothing was deployed on the portal side. Reference: inc-f3fa-0.\n",
@@ -16,7 +16,8 @@
    "status": 500,
    "expected_status": 500,
    "correlation_id": "inc-f3fa-0",
-   "symptom": true
+   "symptom": true,
+   "response": ""
   },
   {
    "method": "GET",
@@ -24,7 +25,8 @@
    "status": 500,
    "expected_status": 500,
    "correlation_id": "inc-f3fa-1",
-   "symptom": false
+   "symptom": false,
+   "response": ""
   }
  ],
  "rca": {

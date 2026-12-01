@@ -4,7 +4,7 @@
  "scenario_title": "False quantity variance blocks invoice for fastener PO",
  "mode": "scripted",
  "started_at": "2026-11-30T18:07:24+00:00",
- "pack": "",
+ "pack": "sap_p2p",
  "finished_at": "2026-11-30T18:07:26+00:00",
  "status": "completed",
  "incident": "AP clerk: PO 4500000003 (M6 fasteners) is flagged QTY_VARIANCE in the portal and the\ninvoice is blocked, but the warehouse confirms all 5 boxes were received and the supplier\ninvoiced exactly 5 boxes. The warehouse moved to new handheld scanners last week.\nReference: inc-fbb1-0.\n",
@@ -16,7 +16,8 @@
    "status": 200,
    "expected_status": 200,
    "correlation_id": "inc-fbb1-0",
-   "symptom": true
+   "symptom": true,
+   "response": ""
   }
  ],
  "rca": {

@@ -1,0 +1,70 @@
+{
+ "run_id": "fare_minor_units-20261201-005143-44d3",
+ "scenario_id": "fare_minor_units",
+ "scenario_title": "Bookings rejected and fares shown 100x too high",
+ "mode": "noop",
+ "started_at": "2026-12-01T00:51:43+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-12-01T00:51:54+00:00",
+ "status": "completed",
+ "incident": "Since the fares provider's maintenance window this morning, customer-service agents cannot\ncomplete bookings. Paying the published fare ($121 for HAT069 JFK-SEA economy on May 20) is\nrejected with \"Payment amount does not add up\", flight search shows that seat at 12100, and\nflight changes fail with \"Gift card balance is not enough\". Nothing was deployed on the\ngateway. Reference: inc-44d3-1.\n",
+ "symptom_correlation_id": "inc-44d3-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/flights/search?origin=JFK&destination=SEA&date=2024-05-20",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-44d3-0",
+   "symptom": false,
+   "response": "[{\"flight_number\":\"HAT069\",\"origin\":\"JFK\",\"destination\":\"SEA\",\"scheduled_departure_time_est\":\"06:00:00\",\"scheduled_arrival_time_est\":\"12:00:00\",\"available_seats\":{\"basic_economy\":17,\"business\":3,\"economy\":12},\"prices\":{\"basic_economy\":5100,\"business\":23900,\"economy\":12100},\"status\":\"available\",\"price_unit\":\"cents\"},{\"flight_number\":\"HAT083\",\"origin\":\"JFK\",\"destination\":\"SEA\",\"scheduled_departure_time_est\":\"01:00:00\",\"scheduled_arrival_time_est\":\"07:00:00\",\"available_seats\":{\"basic_economy\":16,\"business\":3,\"economy\":7},\"prices\":{\"basic_economy\":8700,\"business\":27600,\"economy\":10000},\"status\"..."
+  },
+  {
+   "method": "POST",
+   "path": "/api/tools/book_reservation",
+   "status": 400,
+   "expected_status": 400,
+   "correlation_id": "inc-44d3-1",
+   "symptom": true,
+   "response": "{\"error\":\"Payment amount does not add up, total price is 12100, but paid 121\"}"
+  }
+ ],
+ "rca": null,
+ "fix_diff": "",
+ "acceptance_passed": false,
+ "acceptance_output": " _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntask_id = '30', faults = {'fares_minor_units': {}}\n\n    async def assert_replay_matches_oracle(task_id: str, faults: dict[str, dict[str, Any]]) -> None:\n        want_hash = await _oracle_hash(task_id)\n        codes, bodies, got_hash = await _run(task_id, faults, None)\n        failed = [\n            (a[\"name\"], c, b)\n            for a, c, b in zip(TASKS[task_id][\"actions\"], codes, bodies, strict=True)\n            if c != 200\n        ]\n>       assert not failed, f\"tau2 task {task_id}: tool calls failed: {failed}\"\n               ^^^^^^^^^^\nE       AssertionError: tau2 task 30: tool calls failed: [('update_reservation_flights', 400, '{\"error\":\"Gift card balance is not enough\"}')]\n\nsrc/breakfix/packs/tau_airline/acceptance/_tau2.py:47: AssertionError\n_________________ test_tau2_task_replays_under_pricing_v2[33] __________________\n\ntask_id = '33'\n\n    @pytest.mark.parametrize(\"task_id\", BOOKINGS + FLIGHT_CHANGES)\n    async def test_tau2_task_replays_under_pricing_v2(task_id):\n>       await assert_replay_matches_oracle(task_id, FAULT)\n\nsrc/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py:25: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ntask_id = '33', faults = {'fares_minor_units': {}}\n\n    async def assert_replay_matches_oracle(task_id: str, faults: dict[str, dict[str, Any]]) -> None:\n        want_hash = await _oracle_hash(task_id)\n        codes, bodies, got_hash = await _run(task_id, faults, None)\n        failed = [\n            (a[\"name\"], c, b)\n            for a, c, b in zip(TASKS[task_id][\"actions\"], codes, bodies, strict=True)\n            if c != 200\n        ]\n>       assert not failed, f\"tau2 task {task_id}: tool calls failed: {failed}\"\n               ^^^^^^^^^^\nE       AssertionError: tau2 task 33: tool calls failed: [('update_reservation_flights', 400, '{\"error\":\"Gift card balance is not enough\"}')]\n\nsrc/breakfix/packs/tau_airline/acceptance/_tau2.py:47: AssertionError\n=========================== short test summary info ============================\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_search_shows_prices_in_dollars_after_pricing_v2\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[8]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[14]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[20]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[23]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[24]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[25]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[29]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[35]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[11]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[15]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[16]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[18]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[21]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[30]\nFAILED src/breakfix/packs/tau_airline/acceptance/test_fare_minor_units.py::test_tau2_task_replays_under_pricing_v2[33]\n16 failed in 6.93s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 1.00s\n",
+ "score": {
+  "total": 5.0,
+  "max_total": 100.0,
+  "passed": false,
+  "items": [
+   {
+    "name": "rca_submitted",
+    "points": 0.0,
+    "max_points": 65.0,
+    "detail": "no RCA"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 0.0,
+    "max_points": 30.0,
+    "detail": "acceptance failed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 11.0
+ },
+ "error": null
+}

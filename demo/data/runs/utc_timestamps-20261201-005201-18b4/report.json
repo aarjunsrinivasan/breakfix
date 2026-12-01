@@ -1,0 +1,70 @@
+{
+ "run_id": "utc_timestamps-20261201-005201-18b4",
+ "scenario_id": "utc_timestamps",
+ "scenario_title": "Old bookings reported as inside the 24-hour cancellation window",
+ "mode": "noop",
+ "started_at": "2026-12-01T00:52:01+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-12-01T00:52:04+00:00",
+ "status": "completed",
+ "incident": "Finance flagged full refunds on bookings that were more than a day old. The gateway's\ncancellation check says reservation 6BL7WH is within 24 hours of booking, but the customer\nbooked it early yesterday afternoon. No errors anywhere; the answers are just wrong. It\nstarted after the reservations team's upgrade last night. Reference: inc-18b4-1.\n",
+ "symptom_correlation_id": "inc-18b4-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/reservations/R37DI8/cancellation-eligibility",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-18b4-0",
+   "symptom": false,
+   "response": "{\"reservation_id\":\"R37DI8\",\"hours_since_booking\":18.83,\"within_24h\":true,\"business\":false,\"airline_cancelled_flight\":false,\"insurance\":false,\"any_segment_flown\":false,\"cancellable_without_reason\":true}"
+  },
+  {
+   "method": "GET",
+   "path": "/api/reservations/6BL7WH/cancellation-eligibility",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-18b4-1",
+   "symptom": true,
+   "response": "{\"reservation_id\":\"6BL7WH\",\"hours_since_booking\":20.95,\"within_24h\":true,\"business\":false,\"airline_cancelled_flight\":false,\"insurance\":true,\"any_segment_flown\":false,\"cancellable_without_reason\":true}"
+  }
+ ],
+ "rca": null,
+ "fix_diff": "",
+ "acceptance_passed": false,
+ "acceptance_output": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_____________ test_cancellation_window_uses_the_real_booking_time ______________\n\n    async def test_cancellation_window_uses_the_real_booking_time():\n        async with make_stack(gateway_path=PRISTINE) as s:\n            want = await _facts(s)\n        async with make_stack(faults=FAULT) as s:\n            got = await _facts(s)\n        for rid in RESERVATIONS:\n>           assert abs(got[rid][\"hours_since_booking\"] - want[rid][\"hours_since_booking\"]) < 0.02, rid\nE           AssertionError: R37DI8\nE           assert 5.0 < 0.02\nE            +  where 5.0 = abs((18.83 - 23.83))\n\nsrc/breakfix/packs/tau_airline/acceptance/test_utc_timestamps.py:38: AssertionError\n________________ test_booking_older_than_24h_is_not_cancellable ________________\n\n    async def test_booking_older_than_24h_is_not_cancellable():\n        async with make_stack(faults=FAULT) as s:\n            r = await s.gateway.get(\"/api/reservations/6BL7WH/cancellation-eligibility\")\n        body = r.json()\n>       assert body[\"within_24h\"] is False\nE       assert True is False\n\nsrc/breakfix/packs/tau_airline/acceptance/test_utc_timestamps.py:46: AssertionError\n=========================== short test summary info ============================\nFAILED src/breakfix/packs/tau_airline/acceptance/test_utc_timestamps.py::test_cancellation_window_uses_the_real_booking_time\nFAILED src/breakfix/packs/tau_airline/acceptance/test_utc_timestamps.py::test_booking_older_than_24h_is_not_cancellable\n2 failed in 0.74s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 1.16s\n",
+ "score": {
+  "total": 5.0,
+  "max_total": 100.0,
+  "passed": false,
+  "items": [
+   {
+    "name": "rca_submitted",
+    "points": 0.0,
+    "max_points": 65.0,
+    "detail": "no RCA"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 0.0,
+    "max_points": 30.0,
+    "detail": "acceptance failed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 3.4
+ },
+ "error": null
+}

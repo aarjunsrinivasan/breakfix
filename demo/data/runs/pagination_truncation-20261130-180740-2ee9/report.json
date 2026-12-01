@@ -4,7 +4,7 @@
  "scenario_title": "Large purchase orders show missing lines in three-way match",
  "mode": "live",
  "started_at": "2026-11-30T18:07:40+00:00",
- "pack": "",
+ "pack": "sap_p2p",
  "finished_at": "2026-11-30T18:12:29+00:00",
  "status": "completed",
  "incident": "Accounts payable says PO 4500000002 shows only 5 lines in the portal's three-way match,\nbut SAP GUI (ME23N) shows 12 items. Smaller POs look fine. Started after the gateway\nconfiguration change on Friday. Reference: inc-2ee9-0.\n",
@@ -16,7 +16,8 @@
    "status": 200,
    "expected_status": 200,
    "correlation_id": "inc-2ee9-0",
-   "symptom": true
+   "symptom": true,
+   "response": ""
   }
  ],
  "rca": {

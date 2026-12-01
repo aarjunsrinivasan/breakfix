@@ -1,0 +1,106 @@
+{
+ "run_id": "tier_codes-20261201-005133-bdf3",
+ "scenario_id": "tier_codes",
+ "scenario_title": "Gold and silver members lose their free checked bags",
+ "mode": "scripted",
+ "started_at": "2026-12-01T00:51:33+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-12-01T00:51:39+00:00",
+ "status": "completed",
+ "incident": "Since the loyalty platform migration last night, gold and silver members are told their\nchecked bags are not free. Adding 2 bags to reservation HXDUBJ (gold member, economy, one\npassenger) is rejected with \"Free bag allowance exceeded\", so agents are charging $50 per\nbag. Regular members look unaffected. Reference: inc-bdf3-1.\n",
+ "symptom_correlation_id": "inc-bdf3-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/reservations/HXDUBJ/baggage-allowance",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-bdf3-0",
+   "symptom": false,
+   "response": "{\"reservation_id\":\"HXDUBJ\",\"membership\":\"GOLD\",\"cabin\":\"economy\",\"passengers\":1,\"free_bags_per_passenger\":1,\"free_bags_total\":1,\"total_baggages\":0,\"nonfree_baggages\":0,\"fee_per_extra_bag\":50}"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tools/update_reservation_baggages",
+   "status": 422,
+   "expected_status": 422,
+   "correlation_id": "inc-bdf3-1",
+   "symptom": true,
+   "response": "{\"error\":\"Free bag allowance exceeded: 2 free bags requested, 1 allowed for a GOLD member in economy with 1 passenger(s)\",\"type\":\"policy\"}"
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] Gold and silver members lose their free checked bags",
+  "category": "schema_contract_drift",
+  "component": "airline_gateway",
+  "root_cause": "Reference root cause: membership, GOLD",
+  "trigger": "loyalty_tier_codes_v2",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-bdf3-1",
+    "detail": "membership GOLD"
+   }
+  ],
+  "fix_summary": "Applied tier_codes.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/airline_gateway/policy.py\n+++ b/airline_gateway/policy.py\n@@ -29,7 +29,9 @@\n \n \n def free_bags_per_passenger(membership: str, cabin: str) -> int:\n-    tier = FREE_BAGS.get(membership, FREE_BAGS[\"regular\"])\n+    tier = FREE_BAGS.get(membership.strip().lower())\n+    if tier is None:\n+        raise PolicyError(f\"Unknown membership tier {membership!r}\")\n     return tier[cabin]\n \n \n",
+ "acceptance_passed": true,
+ "acceptance_output": "........                                                                 [100%]\n8 passed in 3.27s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 0.96s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got schema_contract_drift, expected schema_contract_drift"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got airline_gateway, expected airline_gateway"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['membership', 'GOLD'] of ['membership', 'GOLD']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 6.4
+ },
+ "error": null
+}

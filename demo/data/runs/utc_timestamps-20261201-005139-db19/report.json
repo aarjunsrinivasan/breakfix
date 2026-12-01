@@ -1,0 +1,106 @@
+{
+ "run_id": "utc_timestamps-20261201-005139-db19",
+ "scenario_id": "utc_timestamps",
+ "scenario_title": "Old bookings reported as inside the 24-hour cancellation window",
+ "mode": "scripted",
+ "started_at": "2026-12-01T00:51:39+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-12-01T00:51:42+00:00",
+ "status": "completed",
+ "incident": "Finance flagged full refunds on bookings that were more than a day old. The gateway's\ncancellation check says reservation 6BL7WH is within 24 hours of booking, but the customer\nbooked it early yesterday afternoon. No errors anywhere; the answers are just wrong. It\nstarted after the reservations team's upgrade last night. Reference: inc-db19-1.\n",
+ "symptom_correlation_id": "inc-db19-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/reservations/R37DI8/cancellation-eligibility",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-db19-0",
+   "symptom": false,
+   "response": "{\"reservation_id\":\"R37DI8\",\"hours_since_booking\":18.83,\"within_24h\":true,\"business\":false,\"airline_cancelled_flight\":false,\"insurance\":false,\"any_segment_flown\":false,\"cancellable_without_reason\":true}"
+  },
+  {
+   "method": "GET",
+   "path": "/api/reservations/6BL7WH/cancellation-eligibility",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-db19-1",
+   "symptom": true,
+   "response": "{\"reservation_id\":\"6BL7WH\",\"hours_since_booking\":20.95,\"within_24h\":true,\"business\":false,\"airline_cancelled_flight\":false,\"insurance\":true,\"any_segment_flown\":false,\"cancellable_without_reason\":true}"
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] Old bookings reported as inside the 24-hour cancellation window",
+  "category": "timezone_handling",
+  "component": "airline_gateway",
+  "root_cause": "Reference root cause: created_at, UTC",
+  "trigger": "booking_timestamps_utc",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-db19-1",
+    "detail": "created_at UTC"
+   }
+  ],
+  "fix_summary": "Applied utc_timestamps.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/airline_gateway/policy.py\n+++ b/airline_gateway/policy.py\n@@ -48,8 +48,12 @@\n \n \n def parse_created_at(value: str) -> datetime:\n-    \"\"\"Booking timestamp as naive Eastern time.\"\"\"\n-    return datetime.strptime(value[:19], \"%Y-%m-%dT%H:%M:%S\")\n+    \"\"\"Booking timestamp as naive Eastern time. Accepts naive Eastern time or any ISO 8601\n+    timestamp with a UTC offset (reservations API 1.6 sends UTC with a 'Z' suffix).\"\"\"\n+    parsed = datetime.fromisoformat(value.replace(\"Z\", \"+00:00\"))\n+    if parsed.tzinfo is not None:\n+        parsed = parsed.astimezone(EASTERN).replace(tzinfo=None)\n+    return parsed\n \n \n def hours_since_booking(created_at: str, now: datetime = NOW) -> float:\n",
+ "acceptance_passed": true,
+ "acceptance_output": "..                                                                       [100%]\n2 passed in 0.56s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 1.03s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got timezone_handling, expected timezone_handling"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got airline_gateway, expected airline_gateway"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['created_at', 'UTC'] of ['created_at', 'UTC']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 3.0
+ },
+ "error": null
+}

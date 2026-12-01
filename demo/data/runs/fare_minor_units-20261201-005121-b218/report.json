@@ -1,0 +1,106 @@
+{
+ "run_id": "fare_minor_units-20261201-005121-b218",
+ "scenario_id": "fare_minor_units",
+ "scenario_title": "Bookings rejected and fares shown 100x too high",
+ "mode": "scripted",
+ "started_at": "2026-12-01T00:51:21+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-12-01T00:51:33+00:00",
+ "status": "completed",
+ "incident": "Since the fares provider's maintenance window this morning, customer-service agents cannot\ncomplete bookings. Paying the published fare ($121 for HAT069 JFK-SEA economy on May 20) is\nrejected with \"Payment amount does not add up\", flight search shows that seat at 12100, and\nflight changes fail with \"Gift card balance is not enough\". Nothing was deployed on the\ngateway. Reference: inc-b218-1.\n",
+ "symptom_correlation_id": "inc-b218-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/flights/search?origin=JFK&destination=SEA&date=2024-05-20",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-b218-0",
+   "symptom": false,
+   "response": "[{\"flight_number\":\"HAT069\",\"origin\":\"JFK\",\"destination\":\"SEA\",\"scheduled_departure_time_est\":\"06:00:00\",\"scheduled_arrival_time_est\":\"12:00:00\",\"available_seats\":{\"basic_economy\":17,\"business\":3,\"economy\":12},\"prices\":{\"basic_economy\":5100,\"business\":23900,\"economy\":12100},\"status\":\"available\",\"price_unit\":\"cents\"},{\"flight_number\":\"HAT083\",\"origin\":\"JFK\",\"destination\":\"SEA\",\"scheduled_departure_time_est\":\"01:00:00\",\"scheduled_arrival_time_est\":\"07:00:00\",\"available_seats\":{\"basic_economy\":16,\"business\":3,\"economy\":7},\"prices\":{\"basic_economy\":8700,\"business\":27600,\"economy\":10000},\"status\"..."
+  },
+  {
+   "method": "POST",
+   "path": "/api/tools/book_reservation",
+   "status": 400,
+   "expected_status": 400,
+   "correlation_id": "inc-b218-1",
+   "symptom": true,
+   "response": "{\"error\":\"Payment amount does not add up, total price is 12100, but paid 121\"}"
+  }
+ ],
+ "rca": {
+  "summary": "[oracle] Bookings rejected and fares shown 100x too high",
+  "category": "currency_unit_conversion",
+  "component": "airline_gateway",
+  "root_cause": "Reference root cause: price_unit, cents",
+  "trigger": "fares_minor_units",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-b218-1",
+    "detail": "price_unit cents"
+   }
+  ],
+  "fix_summary": "Applied fare_minor_units.patch",
+  "files_changed": [],
+  "verification": "hidden acceptance tests",
+  "confidence": 1.0,
+  "follow_ups": []
+ },
+ "fix_diff": "--- a/airline_gateway/pss_client.py\n+++ b/airline_gateway/pss_client.py\n@@ -24,6 +24,20 @@\n     def __init__(self, status: int, code: str, message: str) -> None:\n         super().__init__(f\"PSS {status} {code}: {message}\")\n         self.status, self.code, self.message = status, code, message\n+\n+\n+def _prices_in_dollars(rec: Record) -> Record:\n+    \"\"\"Inventory 2.0 may send fares in minor units (``price_unit: \"cents\"``).\"\"\"\n+    unit = rec.pop(\"price_unit\", \"dollars\")\n+    if \"prices\" not in rec or unit == \"dollars\":\n+        return rec\n+    if unit != \"cents\":\n+        raise PssError(502, \"unsupported_price_unit\", f\"Unknown price_unit {unit!r}\")\n+    rec[\"prices\"] = {\n+        cabin: amount // 100 if amount % 100 == 0 else amount / 100\n+        for cabin, amount in rec[\"prices\"].items()\n+    }\n+    return rec\n \n \n class PssClient:\n@@ -103,7 +117,7 @@\n         rec: Record = await self._call(\n             \"GET\", f\"/v1/flights/{number}/dates/{date}\", span=\"flights/dates\"\n         )\n-        return rec\n+        return _prices_in_dollars(rec)\n \n     async def search_flights(\n         self,\n@@ -118,7 +132,7 @@\n         if leave_after:\n             params[\"leave_after\"] = leave_after\n         body = await self._call(\"GET\", \"/v1/flights\", span=\"flights/search\", params=params)\n-        return list(body[\"value\"])\n+        return [_prices_in_dollars(rec) for rec in body[\"value\"]]\n \n     # ------------------------------------------------------------------ writes\n     async def adjust_seats(self, number: str, date: str, cabin: str, delta: int) -> None:\n",
+ "acceptance_passed": true,
+ "acceptance_output": "................                                                         [100%]\n16 passed in 7.15s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 1.23s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got currency_unit_conversion, expected currency_unit_conversion"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got airline_gateway, expected airline_gateway"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['price_unit', 'cents'] of ['price_unit', 'cents']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 0.0,
+  "turns": 0,
+  "tool_calls": 0,
+  "duration_s": 11.6
+ },
+ "error": null
+}

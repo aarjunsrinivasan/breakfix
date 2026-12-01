@@ -4,7 +4,7 @@
  "scenario_title": "Part availability lookup broken for all materials",
  "mode": "scripted",
  "started_at": "2026-11-30T18:07:22+00:00",
- "pack": "",
+ "pack": "sap_p2p",
  "finished_at": "2026-11-30T18:07:24+00:00",
  "status": "completed",
  "incident": "Line-side planners in Fremont report the \"Part availability\" screen fails for every\nmaterial since the SAP security hardening release this morning. Purchase-order screens\nstill work. Reference: inc-c5bb-0.\n",
@@ -16,7 +16,8 @@
    "status": 502,
    "expected_status": 502,
    "correlation_id": "inc-c5bb-0",
-   "symptom": true
+   "symptom": true,
+   "response": ""
   },
   {
    "method": "GET",
@@ -24,7 +25,8 @@
    "status": 502,
    "expected_status": 502,
    "correlation_id": "inc-c5bb-1",
-   "symptom": false
+   "symptom": false,
+   "response": ""
   }
  ],
  "rca": {

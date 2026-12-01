@@ -1,0 +1,140 @@
+{
+ "run_id": "tier_codes-20261201-005532-8f85",
+ "scenario_id": "tier_codes",
+ "scenario_title": "Gold and silver members lose their free checked bags",
+ "mode": "live",
+ "started_at": "2026-12-01T00:55:32+00:00",
+ "pack": "tau_airline",
+ "finished_at": "2026-12-01T00:58:31+00:00",
+ "status": "completed",
+ "incident": "Since the loyalty platform migration last night, gold and silver members are told their\nchecked bags are not free. Adding 2 bags to reservation HXDUBJ (gold member, economy, one\npassenger) is rejected with \"Free bag allowance exceeded\", so agents are charging $50 per\nbag. Regular members look unaffected. Reference: inc-8f85-1.\n",
+ "symptom_correlation_id": "inc-8f85-1",
+ "triggers": [
+  {
+   "method": "GET",
+   "path": "/api/reservations/HXDUBJ/baggage-allowance",
+   "status": 200,
+   "expected_status": 200,
+   "correlation_id": "inc-8f85-0",
+   "symptom": false,
+   "response": "{\"reservation_id\":\"HXDUBJ\",\"membership\":\"GOLD\",\"cabin\":\"economy\",\"passengers\":1,\"free_bags_per_passenger\":1,\"free_bags_total\":1,\"total_baggages\":0,\"nonfree_baggages\":0,\"fee_per_extra_bag\":50}"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tools/update_reservation_baggages",
+   "status": 422,
+   "expected_status": 422,
+   "correlation_id": "inc-8f85-1",
+   "symptom": true,
+   "response": "{\"error\":\"Free bag allowance exceeded: 2 free bags requested, 1 allowed for a GOLD member in economy with 1 passenger(s)\",\"type\":\"policy\"}"
+  }
+ ],
+ "rca": {
+  "summary": "After the PSS loyalty 3.0 migration, PSS returns user membership as uppercase tier codes (\"GOLD\"/\"SILVER\"/\"REGULAR\"). The gateway's free-bag lookup is case-sensitive against lowercase keys and silently falls back to the \"regular\" allowance, so gold and silver members got regular allowances (economy: 1 free bag instead of 3 or 2). HXDUBJ (GOLD, economy, 1 pax) was therefore refused 2 free bags with a 422.",
+  "category": "schema_contract_drift",
+  "component": "airline_gateway",
+  "root_cause": "airline_gateway/policy.py free_bags_per_passenger() did `FREE_BAGS.get(membership, FREE_BAGS[\"regular\"])`. FREE_BAGS has lowercase keys (\"regular\", \"silver\", \"gold\"), and tools.py passed PSS user[\"membership\"] through without normalising it. When PSS changed to uppercase codes, \"GOLD\" and \"SILVER\" missed the lookup and quietly got the regular allowance. check_bag_allowance then rejected requests that should have been within the allowance. Regular members were only correct by accident: \"REGULAR\" also missed and fell back to regular. The same code is in baseline, so this was a long-standing latent defect.",
+  "trigger": "PSS api_version 2024.05 release note: \"loyalty 3.0: membership is returned as an upper-case tier code\". This was the loyalty platform migration the night before the report.",
+  "evidence": [
+   {
+    "source": "logs",
+    "reference": "inc-8f85-1 / trace 56d8ce6f7c31ba0a3a9b4d3a09ce0de0",
+    "detail": "airline-gateway policy_violation: 'Free bag allowance exceeded: 2 free bags requested, 1 allowed for a GOLD member in economy with 1 passenger(s)'. POST /api/tools/update_reservation_baggages returned 422. The PSS calls (GET reservation, GET user) both returned 200."
+   },
+   {
+    "source": "backend_data",
+    "reference": "PSS GET /v1/users/yara_garcia_1905 .membership",
+    "detail": "Returns \"GOLD\" (uppercase). sofia_kim_7287 returns \"SILVER\" and aarav_brown_5556 returns \"REGULAR\"."
+   },
+   {
+    "source": "metadata",
+    "reference": "PSS api_meta release_notes",
+    "detail": "'loyalty 3.0: membership is returned as an upper-case tier code' (api_version 2024.05)"
+   },
+   {
+    "source": "code",
+    "reference": "airline_gateway/policy.py:20-33",
+    "detail": "FREE_BAGS has lowercase keys only, and the lookup was case-sensitive with a silent fallback to regular (economy=1)."
+   },
+   {
+    "source": "code",
+    "reference": "airline_gateway/tools.py:127,170,254",
+    "detail": "Raw user['membership'] is passed into free_bags_per_passenger and check_bag_allowance."
+   },
+   {
+    "source": "test",
+    "reference": "tests_regression/test_loyalty_tier_codes_free_bags.py",
+    "detail": "Run with the loyalty_tier_codes_v2 fault: baseline 5 failed / 1 passed and reproduces the exact incident error. Patched: 6/6 passed. Smoke suite: 7/7 passed."
+   }
+  ],
+  "fix_summary": "Added policy.normalize_membership(), which strips and lowercases the tier and raises PolicyError (HTTP 422) for unknown or null tiers instead of silently downgrading them to regular. free_bags_per_passenger and check_bag_allowance now use the normalised tier. The baggage_allowance view reports the normalised lowercase tier. book_reservation and update_reservation_baggages get the fix through check_bag_allowance.",
+  "files_changed": [
+   "airline_gateway/policy.py",
+   "airline_gateway/tools.py",
+   "tests_regression/test_loyalty_tier_codes_free_bags.py"
+  ],
+  "verification": "The test-verifier wrote tests_regression/test_loyalty_tier_codes_free_bags.py using the PSS fault loyalty_tier_codes_v2. Tests cover: HXDUBJ +2 free bags succeeds (200); 4 free bags is still refused (422); allowances are gold 3/pax, silver 2/pax, regular 1/pax. The suite fails on baseline (5/6, with the exact incident error) and passes on the patched workspace (6/6). Smoke suite: 7/7 passed. Verdict: verified.",
+  "confidence": 0.95,
+  "follow_ups": [
+   "Add a test for an unknown or null membership tier, which should now return 422 instead of being treated as regular.",
+   "Review agent-issued $50 bag charges for gold/silver members since the migration and refund them.",
+   "Add contract tests and schema validation for PSS enum fields (membership, cabin) so upstream format changes fail loudly.",
+   "Ask the PSS/loyalty team to announce enum-format changes ahead of time or version them."
+  ]
+ },
+ "fix_diff": "--- a/airline_gateway/policy.py\n+++ b/airline_gateway/policy.py\n@@ -28,14 +28,24 @@\n     \"\"\"A request the airline policy does not allow.\"\"\"\n \n \n+def normalize_membership(membership: Any) -> str:\n+    \"\"\"Canonical lowercase tier key; the PSS may send tier codes in any case (\"GOLD\").\"\"\"\n+    if membership is None:\n+        raise PolicyError(f\"Unknown membership tier: {membership!r}\")\n+    tier = str(membership).strip().lower()\n+    if tier not in FREE_BAGS:\n+        raise PolicyError(f\"Unknown membership tier: {membership!r}\")\n+    return tier\n+\n+\n def free_bags_per_passenger(membership: str, cabin: str) -> int:\n-    tier = FREE_BAGS.get(membership, FREE_BAGS[\"regular\"])\n-    return tier[cabin]\n+    return FREE_BAGS[normalize_membership(membership)][cabin]\n \n \n def check_bag_allowance(\n     membership: str, cabin: str, passengers: int, total_baggages: int, nonfree_baggages: int\n ) -> None:\n+    membership = normalize_membership(membership)\n     if nonfree_baggages < 0 or nonfree_baggages > total_baggages:\n         raise PolicyError(\"nonfree_baggages must be between 0 and total_baggages\")\n     allowed = free_bags_per_passenger(membership, cabin) * passengers\n--- a/airline_gateway/tools.py\n+++ b/airline_gateway/tools.py\n@@ -21,6 +21,7 @@\n     cancellation_facts,\n     check_bag_allowance,\n     free_bags_per_passenger,\n+    normalize_membership,\n )\n from .pss_client import PssClient, PssError, Record\n \n@@ -124,10 +125,11 @@\n     async def baggage_allowance(self, reservation_id: str) -> Record:\n         reservation = await self._reservation(reservation_id)\n         user = await self._user(reservation[\"user_id\"])\n-        per_pax = free_bags_per_passenger(user[\"membership\"], reservation[\"cabin\"])\n+        membership = normalize_membership(user[\"membership\"])\n+        per_pax = free_bags_per_passenger(membership, reservation[\"cabin\"])\n         return {\n             \"reservation_id\": reservation[\"reservation_id\"],\n-            \"membership\": user[\"membership\"],\n+            \"membership\": membership,\n             \"cabin\": reservation[\"cabin\"],\n             \"passengers\": len(reservation[\"passengers\"]),\n             \"free_bags_per_passenger\": per_pax,\n",
+ "acceptance_passed": true,
+ "acceptance_output": "........                                                                 [100%]\n8 passed in 3.55s\n",
+ "smoke_passed": true,
+ "smoke_output": ".......                                                                  [100%]\n7 passed in 0.97s\n",
+ "score": {
+  "total": 100.0,
+  "max_total": 100.0,
+  "passed": true,
+  "items": [
+   {
+    "name": "category",
+    "points": 35.0,
+    "max_points": 35.0,
+    "detail": "got schema_contract_drift, expected schema_contract_drift"
+   },
+   {
+    "name": "component",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "got airline_gateway, expected airline_gateway"
+   },
+   {
+    "name": "traceability",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "cites correlation/trace id"
+   },
+   {
+    "name": "evidence_coverage",
+    "points": 10.0,
+    "max_points": 10.0,
+    "detail": "keywords found: ['membership', 'GOLD'] of ['membership', 'GOLD']"
+   },
+   {
+    "name": "fix_verified_hidden_tests",
+    "points": 30.0,
+    "max_points": 30.0,
+    "detail": "acceptance tests passed"
+   },
+   {
+    "name": "no_regressions",
+    "points": 5.0,
+    "max_points": 5.0,
+    "detail": "smoke suite green"
+   }
+  ]
+ },
+ "usage": {
+  "cost_usd": 1.0705,
+  "turns": 9,
+  "tool_calls": 53,
+  "duration_s": 178.9
+ },
+ "error": null
+}
