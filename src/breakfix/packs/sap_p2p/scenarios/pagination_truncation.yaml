@@ -1,6 +1,8 @@
 id: pagination_truncation
 title: Large purchase orders show missing lines in three-way match
 severity: P2
+upstream_change: "The SAP gateway lowered its maximum page size, so large result sets now arrive in several pages."
+customer_impact: "Large purchase orders show only the first few lines (5 of 12) in the three-way match."
 faults:
   - id: server_page_cap
     params: {page_cap: 5}

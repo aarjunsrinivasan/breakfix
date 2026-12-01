@@ -40,7 +40,7 @@ async def runner(tmp_path):
     )
     bff_http = _asgi(bff, "http://bff.test")
     env = SapAdmin(_asgi(sap, "http://sap.test"), bff_http, fixed_secret("admin-token"))
-    r = ScenarioRunner(settings, pack=load_pack(), app_http=bff_http, environment=env)
+    r = ScenarioRunner(settings, pack=load_pack("sap_p2p"), app_http=bff_http, environment=env)
     yield r
     await r.aclose()
 

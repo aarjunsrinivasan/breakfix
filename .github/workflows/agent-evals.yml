@@ -15,6 +15,11 @@ on:
       scenario:
         description: "Single scenario id (blank = all)"
         required: false
+      pack:
+        description: "Scenario pack"
+        type: choice
+        options: [tau_airline, sap_p2p]
+        default: tau_airline
 
 permissions:
   contents: read
@@ -26,6 +31,7 @@ jobs:
     env:
       ANTHROPIC_API_KEY: ${{ inputs.mode == 'live' && secrets.ANTHROPIC_API_KEY || '' }}
       BREAKFIX_MAX_BUDGET_USD: "3"
+      BREAKFIX_PACK: ${{ inputs.pack }}
       # passed through env, never interpolated into the script (no injection)
       MODE: ${{ inputs.mode }}
       SCENARIO: ${{ inputs.scenario }}

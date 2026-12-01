@@ -9,7 +9,7 @@ WS = Path("/tmp/harness-test/runs/r1/workspace")
 
 
 def _hooks():
-    reg = load_pack().registry
+    reg = load_pack("sap_p2p").registry
     contexts = {
         "incident-commander": PolicyContext(reg["incident-commander"], WS, WS),
         "code-fixer": PolicyContext(reg["code-fixer"], WS, WS),

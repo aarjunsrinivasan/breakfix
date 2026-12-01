@@ -10,7 +10,7 @@ WS = Path("/tmp/harness-test/runs/r1/workspace")
 
 @pytest.fixture(scope="module")
 def registry():
-    return load_pack().registry
+    return load_pack("sap_p2p").registry
 
 
 def ctx(registry, agent):

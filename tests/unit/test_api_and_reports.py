@@ -44,7 +44,13 @@ def test_config_and_scenarios(client):
     c, _, _ = client
     assert c.get("/api/config").json()["modes"] == ["live", "scripted", "noop"]
     assert c.get("/api/scenarios").json() == [
-        {"id": "wrong_sum", "title": "Sums are wrong", "severity": "P3"}
+        {
+            "id": "wrong_sum",
+            "title": "Sums are wrong",
+            "severity": "P3",
+            "upstream_change": "Nothing changed upstream; the toy app has always been wrong.",
+            "customer_impact": "Asking for 2 + 2 gives the wrong answer.",
+        }
     ]
 
 
@@ -70,6 +76,35 @@ def test_token_required_when_configured(client):
     assert c.post("/api/runs", json=body, headers=bad).status_code == 401
     good = {"Authorization": "Bearer s3cret"}
     assert c.post("/api/runs", json=body, headers=good).status_code == 202
+
+
+async def test_hung_run_is_stopped_and_recorded(client, tmp_path, monkeypatch):
+    """A run past BREAKFIX_RUN_TIMEOUT_S must release the lock (so the dashboard's Run
+    buttons come back) and show up as a failed run instead of disappearing."""
+    _, runner, _ = client
+    monkeypatch.setenv("BREAKFIX_RUN_TIMEOUT_S", "0.05")
+    get_settings.cache_clear()
+
+    class HungRunner(FakeRunner):
+        async def run(self, scenario_id, mode, run_id):
+            await asyncio.sleep(10)
+
+    hung = HungRunner(runner.pack)
+    hung.pack = runner.pack
+    app = create_app(runner=hung)
+    with TestClient(app) as c:
+        r = c.post("/api/runs", json={"scenario_id": "wrong_sum", "mode": "scripted"})
+        assert r.status_code == 202
+        run_id = r.json()["run_id"]
+        assert c.get("/api/runs").json()["active"] == run_id
+        assert c.post("/api/runs", json={"scenario_id": "wrong_sum"}).status_code == 409
+        for _ in range(50):
+            await asyncio.sleep(0.02)
+            if c.get("/api/runs").json()["active"] is None:
+                break
+        assert c.get("/api/runs").json()["active"] is None
+        report = c.get(f"/api/runs/{run_id}").json()
+        assert report["status"] == "failed" and "exceeded" in report["error"]
 
 
 def test_remote_live_run_refused_without_token(client):

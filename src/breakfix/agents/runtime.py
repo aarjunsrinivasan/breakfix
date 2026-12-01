@@ -57,6 +57,10 @@ class AgentRun:
     session_id: str | None
 
 
+# Environment for the `claude` CLI process behind every agent session (merged over os.environ).
+CLI_ENV: dict[str, str] = {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}
+
+
 def build_options(
     *,
     policy: AgentPolicy,
@@ -90,6 +94,11 @@ def build_options(
         allowed.append("StructuredOutput")
     hooks = build_hooks(policy.name, contexts, sink)
     options = ClaudeAgentOptions(
+        # Newer CLIs may move a long-running sub-agent (the code-fixer) to the background and
+        # hand the parent an "async_launched" result. The parent then ends its turn, the SDK
+        # session closes, and the fix never lands (observed: 5/100 instead of 100/100). An
+        # incident run is one synchronous conversation, so background tasks are disabled.
+        env={**CLI_ENV},
         model=settings.model,
         effort=settings.effort,  # type: ignore[arg-type]
         system_prompt=system_prompt,

@@ -6,7 +6,7 @@ import pytest
 from breakfix.core.pack import load_pack
 from breakfix.core.workspace import apply_patch, create_workspace, run_pytest, workspace_diff
 
-PACK = load_pack()
+PACK = load_pack("sap_p2p")
 
 
 @pytest.mark.parametrize("scenario_id", list(PACK.scenarios))

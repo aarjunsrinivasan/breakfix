@@ -1,6 +1,8 @@
 id: uom_mismatch
 title: False quantity variance blocks invoice for fastener PO
 severity: P3
+upstream_change: "Warehouse scanners started posting goods receipts in single units (EA) instead of boxes (BOX)."
+customer_impact: "A false quantity variance blocks the invoice for the fastener purchase order."
 faults:
   - id: gr_entry_unit_each
 trigger:

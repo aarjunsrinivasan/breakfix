@@ -1,6 +1,8 @@
 id: wrong_sum
 title: Sums are wrong
 severity: P3
+upstream_change: "Nothing changed upstream; the toy app has always been wrong."
+customer_impact: "Asking for 2 + 2 gives the wrong answer."
 faults: []
 trigger:
   - {method: GET, path: /add, expect_status: 200, symptom: true}

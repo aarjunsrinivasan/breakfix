@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 
 from breakfix.agents.commander import Incident, IncidentCommander
-from breakfix.agents.events import EventSink
+from breakfix.agents.events import EventSink, summarize
 from breakfix.telemetry.store import TelemetryStore
 
 from .config import Settings, get_settings
@@ -78,6 +78,7 @@ class ScenarioRunner:
                 expected_status=step.expect_status,
                 correlation_id=corr,
                 symptom=step.symptom,
+                response=summarize(resp.text, 600),
             )
             outcomes.append(outcome)
             sink.emit("trigger", "harness", **outcome.model_dump())

@@ -14,6 +14,7 @@ import hmac
 import json
 import re
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,7 @@ from breakfix.agents.events import tail_jsonl
 from breakfix.core.config import get_settings
 from breakfix.core.models import MODES, Mode, RunReport
 from breakfix.core.pack import ScenarioPack, load_pack
-from breakfix.core.reports import load_reports, scoreboard
+from breakfix.core.reports import load_reports, scoreboard, write_run_report
 from breakfix.core.runner import ScenarioRunner, new_run_id
 from breakfix.supervisor import check_health, service_specs
 
@@ -103,14 +104,39 @@ def create_app(runner: ScenarioRunner | None = None, pack: ScenarioPack | None =
         if req.scenario_id not in r.scenarios:
             raise HTTPException(404, f"unknown scenario {req.scenario_id}")
         if lock.locked():
-            raise HTTPException(409, f"run {state['active']} in progress (faults are global)")
+            raise HTTPException(
+                409,
+                f"Another run ({state['active']}) is still in progress. Runs share one backend, "
+                "so they go one at a time: wait for it to finish, or open it from the run list.",
+            )
         run_id = new_run_id(req.scenario_id)
+        started_at = datetime.now(UTC).isoformat()
 
         async def _go() -> None:
             async with lock:
                 state["active"] = run_id
                 try:
-                    await r.run(req.scenario_id, mode=req.mode, run_id=run_id)
+                    await asyncio.wait_for(
+                        r.run(req.scenario_id, mode=req.mode, run_id=run_id),
+                        timeout=settings.run_timeout_s,
+                    )
+                except TimeoutError:
+                    # The runner writes its report at the end, so a stopped run would otherwise
+                    # vanish from the list. Record it as failed instead.
+                    write_run_report(
+                        RunReport(
+                            run_id=run_id,
+                            scenario_id=req.scenario_id,
+                            scenario_title=r.scenarios[req.scenario_id].title,
+                            mode=req.mode,
+                            started_at=started_at,
+                            pack=r.pack.name,
+                            finished_at=datetime.now(UTC).isoformat(),
+                            status="failed",
+                            error=f"run exceeded {settings.run_timeout_s:g} s and was stopped",
+                        ),
+                        run_dir(run_id),
+                    )
                 finally:
                     state["active"] = None
 

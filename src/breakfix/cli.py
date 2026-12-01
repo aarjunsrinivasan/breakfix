@@ -168,7 +168,13 @@ def export_demo(
     reports = load_reports(settings.runs_dir)
     if run_ids:
         reports = [r for r in reports if r.run_id in set(run_ids)]
-    written = export_runs(reports, settings.runs_dir, out)
+    packs = []
+    for name in available_packs():
+        try:
+            packs.append(load_pack(name))
+        except Exception as exc:  # a pack that fails to import must not block the export
+            typer.echo(f"skipping pack {name}: {exc}", err=True)
+    written = export_runs(reports, settings.runs_dir, out, packs=packs)
     typer.echo(f"exported {written} runs to {out}")
 
 

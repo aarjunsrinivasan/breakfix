@@ -1,6 +1,8 @@
 id: csrf_expiry
 title: Goods receipt posting fails for warehouse users
 severity: P2
+upstream_change: "The SAP gateway shortened the lifetime of its CSRF security token."
+customer_impact: "Warehouse users cannot post goods receipts; the portal returns a 502 error."
 faults:
   - id: csrf_session_timeout
     params: {ttl_seconds: 2}

@@ -6,8 +6,10 @@ policy, agents runtime, grader, API, dashboard) never imports pack code. It only
 the `ScenarioPack` class in [`src/breakfix/core/pack.py`](../src/breakfix/core/pack.py).
 
 The smallest complete example is the toy pack used by the tests:
-[`tests/fixtures/toy_pack/`](../tests/fixtures/toy_pack/). The full example is
-[`src/breakfix/packs/sap_p2p/`](../src/breakfix/packs/sap_p2p/).
+[`tests/fixtures/toy_pack/`](../tests/fixtures/toy_pack/). Full examples are
+[`src/breakfix/packs/sap_p2p/`](../src/breakfix/packs/sap_p2p/) and
+[`src/breakfix/packs/tau_airline/`](../src/breakfix/packs/tau_airline/) (an existing
+benchmark's domain, graded by replaying its reference actions).
 
 ## Layout
 
@@ -38,6 +40,8 @@ class MyPack(ScenarioPack):
     def app_url(self) -> str: ...  # where trigger requests go
     def environment(self) -> EnvironmentAdmin: ...  # reset() / inject(fault, params) / aclose()
     def services(self) -> list[ServiceSpec]: ...  # processes `breakfix up` starts
+
+    # ServiceSpec(name, argv, health_url, env={...}): env switches on harness-only hooks
 
     # optional
     def agent_prompt(self, agent: str) -> str: ...  # system prompts of your A2A agents
@@ -74,6 +78,8 @@ Only grant what the agent needs. The policy denies everything else.
 id: double_charge
 title: Customers charged twice on retry
 severity: P1
+upstream_change: "The payments provider started timing out, then completing the charge anyway."
+customer_impact: "A customer who retries an order is charged twice."
 faults: [{id: payment_timeout_then_success, params: {delay_ms: 3000}}]
 trigger:
   - {method: POST, path: /orders, json: {sku: A1}, expect_status: 201, symptom: true}
@@ -85,7 +91,9 @@ reference_fix: double_charge.patch
 
 A scenario models an **environmental change** that exposes a **latent defect** in the app.
 `category` and `component` must come from your taxonomy, which is checked when the
-scenarios load.
+scenarios load. `upstream_change` and `customer_impact` are optional one-liners in plain
+language; the dashboard and the README show them, and agents may see them too, so they
+must describe the symptom and the outside change, never the root cause or the fix.
 
 ## 4. Hidden tests
 

@@ -1,6 +1,8 @@
 id: latency_503
 title: Intermittent availability failures during peak hours
 severity: P2
+upstream_change: "The stock service became slow and intermittently answers 503 Service Unavailable."
+customer_impact: "Part availability lookups fail about two times out of three during peak hours."
 faults:
   - id: stock_api_degraded
     params: {latency_ms: 800, fail_pattern: [true, true, false]}

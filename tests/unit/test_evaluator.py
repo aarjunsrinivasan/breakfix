@@ -2,7 +2,7 @@ from breakfix.core.evaluator import score_run
 from breakfix.core.models import RCA, Evidence, RunReport
 from breakfix.core.pack import load_pack
 
-SC = load_pack().scenarios["pagination_truncation"]
+SC = load_pack("sap_p2p").scenarios["pagination_truncation"]
 
 
 def report(rca=None, acceptance=True, smoke=True):

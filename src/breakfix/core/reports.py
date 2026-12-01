@@ -40,7 +40,8 @@ def render_run_html(r: RunReport) -> str:
     )
     triggers = "".join(
         f"<tr><td><code>{_e(t.method)} {_e(t.path)}</code></td><td class=num>{t.status}</td>"
-        f"<td><code>{_e(t.correlation_id)}</code></td><td>{'symptom' if t.symptom else ''}</td></tr>"
+        f"<td><code>{_e(t.correlation_id)}</code></td><td>{'symptom' if t.symptom else ''}</td>"
+        f"<td><code>{_e(t.response)}</code></td></tr>"
         for t in r.triggers
     )
     rca = ""
@@ -73,7 +74,7 @@ def render_run_html(r: RunReport) -> str:
 <p>{verdict}</p>
 {f"<p class=fail>{_e(r.error)}</p>" if r.error else ""}
 <h2>Incident</h2><p>{_e(r.incident)}</p>
-<h2>Reproduction</h2><table><thead><tr><th>Request</th><th>Status</th><th>Correlation id</th><th></th></tr></thead><tbody>{triggers}</tbody></table>
+<h2>Reproduction</h2><table><thead><tr><th>Request</th><th>Status</th><th>Correlation id</th><th></th><th>Response</th></tr></thead><tbody>{triggers}</tbody></table>
 {rca}
 <h2>Score</h2><table><tbody>{rows}</tbody></table>
 <h2>Fix (diff)</h2><pre>{_e(r.fix_diff) or "(no changes)"}</pre>

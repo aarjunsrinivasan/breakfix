@@ -9,6 +9,7 @@ from breakfix.agents.a2a_client import RemoteAgents
 from breakfix.agents.a2a_server import create_agent_app
 from breakfix.agents.runtime import AgentRun
 from breakfix.core.config import get_settings
+from breakfix.core.pack import load_pack
 from breakfix.idp.auth import AuthError
 
 BASE = "http://agent.test"
@@ -49,7 +50,11 @@ def workspace(tmp_path, monkeypatch):
 @pytest.fixture
 def remote(workspace):
     app = create_agent_app(
-        "sap-debugger", base_url=BASE, verifier=StubVerifier(), runner=stub_runner
+        "sap-debugger",
+        base_url=BASE,
+        verifier=StubVerifier(),
+        runner=stub_runner,
+        pack=load_pack("sap_p2p"),
     )
 
     def factory(headers):

@@ -72,13 +72,24 @@ class Scenario(BaseModel):
     expected: Expected
     acceptance: str
     reference_fix: str
+    # Plain-language one-liners for the dashboard and docs. They describe what a reader
+    # may know without spoiling the answer: what changed outside the app, and what the
+    # customer sees. The root cause stays in ``expected``.
+    upstream_change: str = ""
+    customer_impact: str = ""
     # Filled in by load_scenarios from the pack layout.
     acceptance_path: Path = Path()
     reference_fix_path: Path = Path()
 
     def public_view(self) -> dict[str, Any]:
         """What the dashboard / agents may see (no expected answer, no fault ids)."""
-        return {"id": self.id, "title": self.title, "severity": self.severity}
+        return {
+            "id": self.id,
+            "title": self.title,
+            "severity": self.severity,
+            "upstream_change": self.upstream_change,
+            "customer_impact": self.customer_impact,
+        }
 
 
 def load_scenarios(
@@ -158,6 +169,9 @@ class TriggerOutcome(BaseModel):
     expected_status: int | None
     correlation_id: str
     symptom: bool
+    # Truncated response body on the shipped code, so a reader can see the actual error
+    # (or the wrong answer) the customer got. Empty for runs recorded before this field.
+    response: str = ""
 
 
 class RunUsage(BaseModel):

@@ -1,6 +1,8 @@
 id: scope_missing
 title: Part availability lookup broken for all materials
 severity: P1
+upstream_change: "The stock API now requires its own OAuth permission scope."
+customer_impact: "Part availability is broken for all materials; the portal returns 502."
 faults:
   - id: strict_scope_enforcement
 trigger:

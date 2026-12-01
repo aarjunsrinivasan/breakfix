@@ -1,6 +1,8 @@
 id: schema_drift
 title: Three-way match returns HTTP 500 for every purchase order
 severity: P1
+upstream_change: "Purchase-order API v2 renamed the field NetPriceAmount to NetAmount."
+customer_impact: "The three-way match page returns HTTP 500 for every purchase order."
 faults:
   - id: po_api_v2_field_rename
 trigger:
