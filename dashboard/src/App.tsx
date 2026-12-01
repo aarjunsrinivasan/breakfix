@@ -38,6 +38,12 @@ function currentPhase(events: AgentEvent[], finished: boolean): Phase | null {
   return (started.find((g) => !g.done) ?? started[started.length - 1])?.id ?? null
 }
 
+/** Lets snake_case ids wrap after underscores so narrow tables don't overflow. */
+function breakable(id: string) {
+  const parts = id.split('_')
+  return parts.flatMap((part, i) => (i < parts.length - 1 ? [part + '_', <wbr key={i} />] : [part]))
+}
+
 function ScoreCell({ row }: { row: ScoreboardRow }) {
   if (row.score !== null && row.status === 'completed') {
     return (
@@ -237,8 +243,8 @@ export default function App() {
                   className={r.run_id === selected ? 'sel' : ''}
                   onClick={() => r.status !== 'starting' && setSelected(r.run_id)}
                 >
-                  <td>{r.scenario}</td>
-                  {multiPack && <td className="muted small">{r.pack}</td>}
+                  <td className="wrap">{breakable(r.scenario)}</td>
+                  {multiPack && <td className="muted small wrap">{breakable(r.pack)}</td>}
                   <td className="muted" title={MODE_LABELS[r.mode as Mode]?.help}>
                     {MODE_LABELS[r.mode as Mode]?.label ?? r.mode}
                   </td>

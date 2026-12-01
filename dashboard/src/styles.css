@@ -235,6 +235,8 @@ tr[title] td.help { text-decoration: underline dotted; text-decoration-color: va
 .table-note { font-size: 0.78rem; color: var(--muted); margin: 6px 0 0; }
 .table .pill { font-size: 0.72rem; padding: 1px 7px; }
 .table td.num .pill { white-space: nowrap; }
+.table td.wrap { overflow-wrap: anywhere; }
+.table td.num { width: 1%; }
 .banner.dismiss { display: flex; gap: 10px; align-items: center; }
 .banner.dismiss button { margin-left: auto; }
 .side .banner { flex-basis: auto; }
