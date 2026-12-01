@@ -21,7 +21,7 @@ See docs/writing-a-pack.md.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache, cached_property
 from importlib import import_module
 from importlib.metadata import entry_points
@@ -44,6 +44,8 @@ class ServiceSpec:
     name: str
     argv: list[str]
     health_url: str
+    # Extra environment for this process (e.g. switching on harness-only test hooks).
+    env: dict[str, str] = field(default_factory=dict)
 
 
 class EnvironmentAdmin(Protocol):
@@ -155,11 +157,15 @@ def _load(name: str) -> ScenarioPack:
         if ep.name == name:
             pack: ScenarioPack = ep.load()()
             return pack
-    builtin = {"sap_p2p": "breakfix.packs.sap_p2p.pack:SapP2PPack"}
+    builtin = {
+        "sap_p2p": "breakfix.packs.sap_p2p.pack:SapP2PPack",
+        "tau_airline": "breakfix.packs.tau_airline.pack:TauAirlinePack",
+    }
     if name in builtin:  # works even when the package is not installed (e.g. PYTHONPATH=src)
         return _resolve(builtin[name])()
     raise LookupError(f"Unknown pack {name!r}. Installed: {available_packs()}")
 
 
 def available_packs() -> list[str]:
-    return sorted({ep.name for ep in entry_points(group=ENTRY_POINT_GROUP)} | {"sap_p2p"})
+    builtin = {"sap_p2p", "tau_airline"}
+    return sorted({ep.name for ep in entry_points(group=ENTRY_POINT_GROUP)} | builtin)

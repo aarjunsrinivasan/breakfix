@@ -183,6 +183,7 @@ class SapP2PPack(ScenarioPack):
                 "portal-bff",
                 [*uv, f"{__package__}.portal_bff.app:create_app", "--port", _port(s.app_url)],
                 s.app_url + "/api/health",
+                env={"BFF_ENABLE_TEST_HOOKS": "true"},
             ),
         ]
 

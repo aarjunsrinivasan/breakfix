@@ -1,0 +1,42 @@
+--- a/airline_gateway/pss_client.py
++++ b/airline_gateway/pss_client.py
+@@ -26,6 +26,20 @@
+         self.status, self.code, self.message = status, code, message
+ 
+ 
++def _prices_in_dollars(rec: Record) -> Record:
++    """Inventory 2.0 may send fares in minor units (``price_unit: "cents"``)."""
++    unit = rec.pop("price_unit", "dollars")
++    if "prices" not in rec or unit == "dollars":
++        return rec
++    if unit != "cents":
++        raise PssError(502, "unsupported_price_unit", f"Unknown price_unit {unit!r}")
++    rec["prices"] = {
++        cabin: amount // 100 if amount % 100 == 0 else amount / 100
++        for cabin, amount in rec["prices"].items()
++    }
++    return rec
++
++
+ class PssClient:
+     def __init__(self, settings: GatewaySettings, http: httpx.AsyncClient | None = None) -> None:
+         self.settings = settings
+@@ -103,7 +117,7 @@
+         rec: Record = await self._call(
+             "GET", f"/v1/flights/{number}/dates/{date}", span="flights/dates"
+         )
+-        return rec
++        return _prices_in_dollars(rec)
+ 
+     async def search_flights(
+         self,
+@@ -118,7 +132,7 @@
+         if leave_after:
+             params["leave_after"] = leave_after
+         body = await self._call("GET", "/v1/flights", span="flights/search", params=params)
+-        return list(body["value"])
++        return [_prices_in_dollars(rec) for rec in body["value"]]
+ 
+     # ------------------------------------------------------------------ writes
+     async def adjust_seats(self, number: str, date: str, cabin: str, delta: int) -> None:
+Only in b/airline_gateway: pss_client.py.orig

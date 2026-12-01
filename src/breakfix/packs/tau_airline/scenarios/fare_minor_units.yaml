@@ -1,0 +1,37 @@
+id: fare_minor_units
+title: Bookings rejected and fares shown 100x too high
+severity: P1
+upstream_change: "The fares provider's new pricing release returns prices in cents (12100) instead of dollars (121)."
+customer_impact: "Customer-service agents cannot complete bookings: paying the published fare is rejected with \"Payment amount does not add up\", and flight search shows fares 100x too high."
+faults:
+  - id: fares_minor_units
+trigger:
+  - {method: GET, path: "/api/flights/search?origin=JFK&destination=SEA&date=2024-05-20", expect_status: 200}
+  - method: POST
+    path: /api/tools/book_reservation
+    json:
+      user_id: aarav_brown_5556
+      origin: JFK
+      destination: SEA
+      flight_type: one_way
+      cabin: economy
+      flights: [{flight_number: HAT069, date: "2024-05-20"}]
+      passengers: [{first_name: Aarav, last_name: Brown, dob: "1990-04-05"}]
+      payment_methods: [{payment_id: credit_card_3029145, amount: 121}]
+      total_baggages: 0
+      nonfree_baggages: 0
+      insurance: "no"
+    expect_status: 400
+    symptom: true
+report: |
+  Since the fares provider's maintenance window this morning, customer-service agents cannot
+  complete bookings. Paying the published fare ($121 for HAT069 JFK-SEA economy on May 20) is
+  rejected with "Payment amount does not add up", flight search shows that seat at 12100, and
+  flight changes fail with "Gift card balance is not enough". Nothing was deployed on the
+  gateway. Reference: {correlation_id}.
+expected:
+  category: currency_unit_conversion
+  component: airline_gateway
+  evidence_keywords: [price_unit, cents]
+acceptance: test_fare_minor_units.py
+reference_fix: fare_minor_units.patch

@@ -28,6 +28,7 @@ breakfix = "breakfix.cli:app"
 
 [project.entry-points."breakfix.packs"]
 sap_p2p = "breakfix.packs.sap_p2p.pack:SapP2PPack"
+tau_airline = "breakfix.packs.tau_airline.pack:TauAirlinePack"
 
 [dependency-groups]
 dev = [

@@ -1,0 +1,37 @@
+# Specialist agents of the airline pack (merged over agents/core_agents.yaml).
+version: 1
+
+agents:
+  airline-debugger:
+    description: Airline integration debugger - correlates gateway symptoms with what the passenger service system (PSS) returns.
+    transport: a2a
+    port: 9111
+    builtin_tools: [Read, Grep, Glob]
+    mcp_tools:
+      pss: ["*"]
+      observability: ["*"]
+    read_roots: ["{workspace}"]
+    skills:
+      - id: diagnose_integration_failure
+        name: Diagnose airline integration failure
+        description: Root-cause a gateway error or wrong policy answer from a correlation id using logs, traces and PSS data.
+        tags: [airline, rca, observability, tau2-bench]
+        examples: ["Bookings fail with 'Payment amount does not add up', ref corr-123 - why?"]
+
+  test-verifier:
+    description: Writes a regression test for the incident and runs regression + smoke suites against a patched workspace.
+    transport: a2a
+    port: 9112
+    builtin_tools: [Read, Grep, Glob, Write, Edit, Bash]
+    mcp_tools:
+      observability: [search_logs]
+    # verifier_kit holds the upstream-change catalog. It is hidden from the diagnosing
+    # agents so they cannot shortcut diagnosis by reading the answer key.
+    read_roots: ["{workspace}", "{workspace}/../verifier_kit"]
+    write_roots: ["{workspace}/tests_regression"]
+    bash_allow: ["uv run pytest", "pytest", "python -m pytest"]
+    skills:
+      - id: verify_fix
+        name: Verify fix with regression test
+        description: Reproduce the incident as a failing test against the in-process stack, then verify the patched code passes it and the smoke suite.
+        tags: [testing, pytest, regression, release-gate]

@@ -1,0 +1,13 @@
+--- a/airline_gateway/policy.py
++++ b/airline_gateway/policy.py
+@@ -29,7 +29,9 @@
+ 
+ 
+ def free_bags_per_passenger(membership: str, cabin: str) -> int:
+-    tier = FREE_BAGS.get(membership, FREE_BAGS["regular"])
++    tier = FREE_BAGS.get(membership.strip().lower())
++    if tier is None:
++        raise PolicyError(f"Unknown membership tier {membership!r}")
+     return tier[cabin]
+ 
+ 

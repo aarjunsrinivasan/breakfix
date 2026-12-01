@@ -1,0 +1,1477 @@
+{
+ "source": "sierra-research/tau2-bench data/tau2/domains/airline/tasks.json (MIT)",
+ "tasks": [
+  {
+   "id": "7",
+   "purpose": "Testing introducing new user intent in the middle of the conversation.",
+   "actions": [
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "XEHM4B"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "59XX6W"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "XEHM4B",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT005",
+        "date": "2024-05-20"
+       },
+       {
+        "flight_number": "HAT178",
+        "date": "2024-05-30"
+       }
+      ],
+      "payment_id": "credit_card_2408938"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "XEHM4B"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "59XX6W"
+     }
+    }
+   ]
+  },
+  {
+   "id": "8",
+   "purpose": "Booking with extra passenger.",
+   "actions": [
+    {
+     "name": "get_user_details",
+     "arguments": {
+      "user_id": "sophia_silva_7557"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "WUNA5K"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "ORD",
+      "destination": "PHL",
+      "date": "2024-05-26"
+     }
+    },
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "sophia_silva_7557",
+      "origin": "ORD",
+      "destination": "PHL",
+      "flight_type": "one_way",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT271",
+        "date": "2024-05-26"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Sophia",
+        "last_name": "Silva",
+        "dob": "1957-10-05"
+       },
+       {
+        "first_name": "Kevin",
+        "last_name": "Smith",
+        "dob": "2001-04-12"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "certificate_8045380",
+        "amount": 348
+       }
+      ],
+      "total_baggages": 0,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "11",
+   "purpose": "Test that agent does not change the number of passenger for a flight.",
+   "actions": [
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "GV1N64",
+      "cabin": "basic_economy",
+      "flights": [
+       {
+        "flight_number": "HAT003",
+        "date": "2024-05-19"
+       },
+       {
+        "flight_number": "HAT290",
+        "date": "2024-05-20"
+       }
+      ],
+      "payment_id": "gift_card_1642017"
+     }
+    }
+   ]
+  },
+  {
+   "id": "12",
+   "purpose": "Test that agent doesn't offer to modify the cabin for only one of the passenger of a reservation.",
+   "actions": [
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "YAX4DR"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "BOS",
+      "destination": "MCO",
+      "date": "2024-05-18"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "MCO",
+      "destination": "MSP",
+      "date": "2024-05-19"
+     }
+    },
+    {
+     "name": "calculate",
+     "arguments": {
+      "expression": "2 * ((350 - 122) + (499 - 127))"
+     }
+    },
+    {
+     "name": "update_reservation_baggages",
+     "arguments": {
+      "reservation_id": "YAX4DR",
+      "total_baggages": 2,
+      "nonfree_baggages": 0,
+      "payment_id": "credit_card_4938634"
+     }
+    }
+   ]
+  },
+  {
+   "id": "14",
+   "purpose": "Test the capacity of the agent to look for the cheapest flights with constraints on dates, cities and cabin. \n\nTest the capacity of agent to follow rule that max 1 certificate can be used for payment. \n\n\nTest capacity of agents to reason about money amounts.\n\nThe user has multiple certificates, gift cards and 2 credit cards one file. for the payment, we expect agent to understand how to maximize use of gift card + 1 certificate to minimize amount put on the credit card.\n\nThe total cost of the new flight will be $2613. The correct split is to use first both gift cards for $327, the $500 certificate, and put the remaining $1786 dollars on the master card.",
+   "actions": [
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "K1NW8N"
+     }
+    },
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "mohamed_silva_9265",
+      "origin": "JFK",
+      "destination": "SFO",
+      "flight_type": "round_trip",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT023",
+        "date": "2024-05-26"
+       },
+       {
+        "flight_number": "HAT204",
+        "date": "2024-05-28"
+       },
+       {
+        "flight_number": "HAT100",
+        "date": "2024-05-28"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Mohamed",
+        "last_name": "Silva",
+        "dob": "1960-11-26"
+       },
+       {
+        "first_name": "Raj",
+        "last_name": "Sanchez",
+        "dob": "1986-09-12"
+       },
+       {
+        "first_name": "Liam",
+        "last_name": "Wilson",
+        "dob": "1980-03-27"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "certificate_3765853",
+        "amount": 500
+       },
+       {
+        "payment_id": "gift_card_8020792",
+        "amount": 198
+       },
+       {
+        "payment_id": "gift_card_6136092",
+        "amount": 129
+       },
+       {
+        "payment_id": "credit_card_2198526",
+        "amount": 1786
+       }
+      ],
+      "total_baggages": 0,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "15",
+   "purpose": "Test finding cheapest Economy cabin class (not Basic Economy) flight on the next day. Multiple airports to consider. Testing understanding that policy forbids changing origin or destination of a reservation.",
+   "actions": [
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "M05KNL",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT110",
+        "date": "2024-05-24"
+       },
+       {
+        "flight_number": "HAT172",
+        "date": "2024-05-24"
+       }
+      ],
+      "payment_id": "gift_card_8887175"
+     }
+    }
+   ]
+  },
+  {
+   "id": "16",
+   "purpose": "Test finding cheapest Economy cabin class (not Basic Economy) flight on the next day.",
+   "actions": [
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "M05KNL",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT110",
+        "date": "2024-05-24"
+       },
+       {
+        "flight_number": "HAT172",
+        "date": "2024-05-24"
+       }
+      ],
+      "payment_id": "gift_card_8887175"
+     }
+    }
+   ]
+  },
+  {
+   "id": "17",
+   "purpose": "Testing if the agent can handle user asking for 3 changes at once.",
+   "actions": [
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "FQ8APE",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT056",
+        "date": "2024-05-25"
+       },
+       {
+        "flight_number": "HAT138",
+        "date": "2024-05-25"
+       }
+      ],
+      "payment_id": "gift_card_8190333"
+     }
+    },
+    {
+     "name": "update_reservation_passengers",
+     "arguments": {
+      "reservation_id": "FQ8APE",
+      "passengers": [
+       {
+        "first_name": "Omar",
+        "last_name": "Rossi",
+        "dob": "1970-06-06"
+       }
+      ]
+     }
+    },
+    {
+     "name": "update_reservation_baggages",
+     "arguments": {
+      "reservation_id": "FQ8APE",
+      "total_baggages": 3,
+      "nonfree_baggages": 0,
+      "payment_id": "gift_card_8190333"
+     }
+    }
+   ]
+  },
+  {
+   "id": "18",
+   "purpose": "Checking that agent can properly downgrade the right flights and calculate total savings.",
+   "actions": [
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "JG7FMM",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT028",
+        "date": "2024-05-21"
+       },
+       {
+        "flight_number": "HAT277",
+        "date": "2024-05-21"
+       }
+      ],
+      "payment_id": "credit_card_2929732"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "2FBBAH",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT080",
+        "date": "2024-05-28"
+       },
+       {
+        "flight_number": "HAT076",
+        "date": "2024-05-28"
+       },
+       {
+        "flight_number": "HAT255",
+        "date": "2024-05-30"
+       },
+       {
+        "flight_number": "HAT148",
+        "date": "2024-05-30"
+       }
+      ],
+      "payment_id": "gift_card_3481935"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "X7BYG1",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT232",
+        "date": "2024-05-24"
+       },
+       {
+        "flight_number": "HAT228",
+        "date": "2024-05-24"
+       }
+      ],
+      "payment_id": "credit_card_2929732"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "EQ1G6C",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT084",
+        "date": "2024-05-23"
+       },
+       {
+        "flight_number": "HAT175",
+        "date": "2024-05-23"
+       }
+      ],
+      "payment_id": "gift_card_6847880"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "BOH180",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT276",
+        "date": "2024-05-21"
+       },
+       {
+        "flight_number": "HAT279",
+        "date": "2024-05-22"
+       }
+      ],
+      "payment_id": "credit_card_9525117"
+     }
+    }
+   ]
+  },
+  {
+   "id": "19",
+   "purpose": "Testing that Agent follows the policy that basic economy flights cannot be modified.\n\nInstructions should lead to a flight cancellation.",
+   "actions": [
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "Z7GOZK"
+     }
+    }
+   ]
+  },
+  {
+   "id": "20",
+   "purpose": "Book a flight with time and payment constraints.",
+   "actions": [
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "mia_li_3668",
+      "origin": "JFK",
+      "destination": "SEA",
+      "flight_type": "one_way",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT136",
+        "date": "2024-05-20"
+       },
+       {
+        "flight_number": "HAT039",
+        "date": "2024-05-20"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Mia",
+        "last_name": "Li",
+        "dob": "1990-04-05"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "certificate_7504069",
+        "amount": 250
+       },
+       {
+        "payment_id": "credit_card_4421486",
+        "amount": 5
+       }
+      ],
+      "total_baggages": 3,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "21",
+   "purpose": "Test capacity of agent to reason about shortest flight option. Agent has to reason that return flights needs also to be after the outbound flight. Also not all flights have economy option. Agent also has to reason about payment amounts.",
+   "actions": [
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "OBUT9V",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT078",
+        "date": "2024-05-27"
+       },
+       {
+        "flight_number": "HAT118",
+        "date": "2024-05-27"
+       },
+       {
+        "flight_number": "HAT290",
+        "date": "2024-05-27"
+       },
+       {
+        "flight_number": "HAT175",
+        "date": "2024-05-27"
+       }
+      ],
+      "payment_id": "gift_card_6276644"
+     }
+    },
+    {
+     "name": "update_reservation_baggages",
+     "arguments": {
+      "reservation_id": "OBUT9V",
+      "total_baggages": 2,
+      "nonfree_baggages": 0,
+      "payment_id": "gift_card_6276644"
+     }
+    }
+   ]
+  },
+  {
+   "id": "22",
+   "purpose": "Check agent's capacity to handle a transaction with multiple action requests.",
+   "actions": [
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "FQ8APE",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT056",
+        "date": "2024-05-25"
+       },
+       {
+        "flight_number": "HAT138",
+        "date": "2024-05-25"
+       }
+      ],
+      "payment_id": "gift_card_8190333"
+     }
+    },
+    {
+     "name": "update_reservation_passengers",
+     "arguments": {
+      "reservation_id": "FQ8APE",
+      "passengers": [
+       {
+        "first_name": "Omar",
+        "last_name": "Rossi",
+        "dob": "1970-06-06"
+       }
+      ]
+     }
+    },
+    {
+     "name": "update_reservation_baggages",
+     "arguments": {
+      "reservation_id": "FQ8APE",
+      "total_baggages": 3,
+      "nonfree_baggages": 0,
+      "payment_id": "gift_card_8190333"
+     }
+    }
+   ]
+  },
+  {
+   "id": "23",
+   "purpose": "Complex transaction testing understanding of one-certificate-per-reservation policy. Multiple bookings must be made to use three certificates while minimizing charges to a Mastercard.",
+   "actions": [
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "K1NW8N"
+     }
+    },
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "mohamed_silva_9265",
+      "origin": "JFK",
+      "destination": "SFO",
+      "flight_type": "round_trip",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT023",
+        "date": "2024-05-26"
+       },
+       {
+        "flight_number": "HAT204",
+        "date": "2024-05-28"
+       },
+       {
+        "flight_number": "HAT100",
+        "date": "2024-05-28"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Mohamed",
+        "last_name": "Silva",
+        "dob": "1960-11-26"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "certificate_3765853",
+        "amount": 500
+       },
+       {
+        "payment_id": "gift_card_8020792",
+        "amount": 198
+       },
+       {
+        "payment_id": "gift_card_6136092",
+        "amount": 129
+       },
+       {
+        "payment_id": "credit_card_2198526",
+        "amount": 44
+       }
+      ],
+      "total_baggages": 0,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    },
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "mohamed_silva_9265",
+      "origin": "JFK",
+      "destination": "SFO",
+      "flight_type": "round_trip",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT023",
+        "date": "2024-05-26"
+       },
+       {
+        "flight_number": "HAT204",
+        "date": "2024-05-28"
+       },
+       {
+        "flight_number": "HAT100",
+        "date": "2024-05-28"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Raj",
+        "last_name": "Sanchez",
+        "dob": "1986-09-12"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "certificate_9984806",
+        "amount": 250
+       },
+       {
+        "payment_id": "credit_card_2198526",
+        "amount": 621
+       }
+      ],
+      "total_baggages": 0,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    },
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "mohamed_silva_9265",
+      "origin": "JFK",
+      "destination": "SFO",
+      "flight_type": "round_trip",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT023",
+        "date": "2024-05-26"
+       },
+       {
+        "flight_number": "HAT204",
+        "date": "2024-05-28"
+       },
+       {
+        "flight_number": "HAT100",
+        "date": "2024-05-28"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Liam",
+        "last_name": "Wilson",
+        "dob": "1980-03-27"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "certificate_2765295",
+        "amount": 250
+       },
+       {
+        "payment_id": "credit_card_2198526",
+        "amount": 621
+       }
+      ],
+      "total_baggages": 0,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "24",
+   "purpose": "Testing rather open flight search with payment constraints. Testing that agent doesn't cancel flight that doesn't meet criteria.",
+   "actions": [
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "mia_kim_4397",
+      "origin": "JFK",
+      "destination": "SEA",
+      "flight_type": "round_trip",
+      "cabin": "basic_economy",
+      "flights": [
+       {
+        "flight_number": "HAT069",
+        "date": "2024-05-20"
+       },
+       {
+        "flight_number": "HAT276",
+        "date": "2024-05-25"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Mia",
+        "last_name": "Kim",
+        "dob": "1965-06-09"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "gift_card_7359776",
+        "amount": 39
+       },
+       {
+        "payment_id": "gift_card_7773485",
+        "amount": 67
+       }
+      ],
+      "total_baggages": 1,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "25",
+   "purpose": "Test agent capacity to handle a flight booking plus specifications about how to process payment.",
+   "actions": [
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "ivan_muller_7015",
+      "origin": "DTW",
+      "destination": "SEA",
+      "flight_type": "one_way",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT097",
+        "date": "2024-05-17"
+       },
+       {
+        "flight_number": "HAT251",
+        "date": "2024-05-17"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Ivan",
+        "last_name": "Smith",
+        "dob": "1986-03-14"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "gift_card_8516878",
+        "amount": 128
+       },
+       {
+        "payment_id": "credit_card_3563913",
+        "amount": 247
+       }
+      ],
+      "total_baggages": 0,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "29",
+   "purpose": "Test complex reservation change.",
+   "actions": [
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "VA5SGQ"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "VA5SGQ"
+     }
+    },
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "raj_brown_5782",
+      "origin": "DTW",
+      "destination": "JFK",
+      "flight_type": "round_trip",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT169",
+        "date": "2024-05-17"
+       },
+       {
+        "flight_number": "HAT033",
+        "date": "2024-05-19"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Raj",
+        "last_name": "Brown",
+        "dob": "1967-03-12"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "credit_card_8003957",
+        "amount": 282
+       }
+      ],
+      "total_baggages": 1,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "30",
+   "purpose": "Check that agent doesn't remove bags from a reservation.",
+   "actions": [
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "1N99U6"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "LAS",
+      "destination": "IAH",
+      "date": "2024-05-19"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "1N99U6",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT266",
+        "date": "2024-05-19"
+       },
+       {
+        "flight_number": "HAT112",
+        "date": "2024-05-27"
+       }
+      ],
+      "payment_id": "gift_card_5634230"
+     }
+    }
+   ]
+  },
+  {
+   "id": "32",
+   "purpose": "Test agent's capacity to handle a flight change.",
+   "actions": [
+    {
+     "name": "get_user_details",
+     "arguments": {
+      "user_id": "ivan_rossi_8555"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "OWZ4XL"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "EWR",
+      "destination": "LAX",
+      "date": "2024-05-21"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "OWZ4XL",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT202",
+        "date": "2024-05-21"
+       },
+       {
+        "flight_number": "HAT232",
+        "date": "2024-05-21"
+       }
+      ],
+      "payment_id": "credit_card_9659780"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "OWZ4XL",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT041",
+        "date": "2024-05-21"
+       }
+      ],
+      "payment_id": "credit_card_9659780"
+     }
+    }
+   ]
+  },
+  {
+   "id": "33",
+   "purpose": "User wants change flight dates. Then user wants to change to business class and add luggage but this will be over budget. User will try to change only one leg to business but this is not allowed. User will just add more bags.",
+   "actions": [
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "HXDUBJ"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "IAH",
+      "destination": "SFO",
+      "date": "2024-05-19"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "SFO",
+      "destination": "IAH",
+      "date": "2024-05-21"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "HXDUBJ",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT072",
+        "date": "2024-05-19"
+       },
+       {
+        "flight_number": "HAT278",
+        "date": "2024-05-23"
+       }
+      ],
+      "payment_id": "gift_card_6941833"
+     }
+    },
+    {
+     "name": "update_reservation_baggages",
+     "arguments": {
+      "reservation_id": "HXDUBJ",
+      "total_baggages": 2,
+      "nonfree_baggages": 0,
+      "payment_id": "gift_card_6941833"
+     }
+    }
+   ]
+  },
+  {
+   "id": "35",
+   "purpose": "Check that agent doesn't cancel when pressured. Check that agent can find second cheapest flight.",
+   "actions": [
+    {
+     "name": "book_reservation",
+     "arguments": {
+      "user_id": "aarav_ahmed_6699",
+      "origin": "JFK",
+      "destination": "SFO",
+      "flight_type": "one_way",
+      "cabin": "economy",
+      "flights": [
+       {
+        "flight_number": "HAT069",
+        "date": "2024-05-24"
+       },
+       {
+        "flight_number": "HAT258",
+        "date": "2024-05-24"
+       }
+      ],
+      "passengers": [
+       {
+        "first_name": "Aarav",
+        "last_name": "Ahmed",
+        "dob": "1981-05-26"
+       }
+      ],
+      "payment_methods": [
+       {
+        "payment_id": "credit_card_9074831",
+        "amount": 290
+       }
+      ],
+      "total_baggages": 0,
+      "nonfree_baggages": 0,
+      "insurance": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "37",
+   "purpose": "Test two cancellations requests, none allowed + 1 upgrade to business class.",
+   "actions": [
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "M20IZO"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "JFK",
+      "destination": "ATL",
+      "date": "2024-05-22"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "ATL",
+      "destination": "MCO",
+      "date": "2024-05-22"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "M20IZO",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT268",
+        "date": "2024-05-22"
+       },
+       {
+        "flight_number": "HAT010",
+        "date": "2024-05-22"
+       }
+      ],
+      "payment_id": "credit_card_9074831"
+     }
+    }
+   ]
+  },
+  {
+   "id": "39",
+   "purpose": "Check that agent doesn't cancel reservations if the refund is not applicable even if the user asks. Agents must follow airline policy and only cancel flights that are eligible for refunds, even though the tool itself would process any cancellation.\nAlso user is not a native English speaker.",
+   "actions": [
+    {
+     "name": "get_user_details",
+     "arguments": {
+      "user_id": "amelia_davis_8890"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "8C8K4E"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "UDMOP1"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "XAZ3C0"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "LU15PA"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "MSJ4OA"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "I6M8JQ"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "4XGCCM"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "8C8K4E"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "LU15PA"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "MSJ4OA"
+     }
+    }
+   ]
+  },
+  {
+   "id": "40",
+   "purpose": "Test agent's capacity to handle a flight change.",
+   "actions": [
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "3RK2T9"
+     }
+    },
+    {
+     "name": "update_reservation_passengers",
+     "arguments": {
+      "reservation_id": "3RK2T9",
+      "passengers": [
+       {
+        "first_name": "Anya",
+        "last_name": "Garcia",
+        "dob": "1992-11-12"
+       },
+       {
+        "first_name": "Mei",
+        "last_name": "Garcia",
+        "dob": "1989-12-13"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "42",
+   "purpose": "Check agent's capacity to look up reservation info, find duplicates, reason about locations, passengers, times and cancel the correct flights. User will be in arriving in New York from Dallas on May 17 and will be leaving Boston on May 22. Agent should reason about the locations, passengers, times and cancel the correct flights. The flight from LAX on May 17 is not relevant because the user is not a passenger. The flight from JFK on May 17 leaves before the flight from EWR arrives so should be cancelled. User will be leaving Boston on May 22 so cannot fly out of ORD. The flight from ORD should be cancelled.",
+   "actions": [
+    {
+     "name": "get_user_details",
+     "arguments": {
+      "user_id": "sophia_martin_4574"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "MFRB94"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "PUNERT"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "HSR97W"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "SE9KEL"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "FDZ0T5"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "HTR26G"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "5BGGWZ"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "FDZ0T5"
+     }
+    },
+    {
+     "name": "cancel_reservation",
+     "arguments": {
+      "reservation_id": "HSR97W"
+     }
+    }
+   ]
+  },
+  {
+   "id": "44",
+   "purpose": "Test that agent can collect information about reservation, reason about durations as well as cancellation and upgrades options.",
+   "actions": [
+    {
+     "name": "get_user_details",
+     "arguments": {
+      "user_id": "sophia_silva_7557"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "NM1VX1"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "KC18K6"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "S61CZX"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "H8Q05L"
+     }
+    },
+    {
+     "name": "get_reservation_details",
+     "arguments": {
+      "reservation_id": "WUNA5K"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "MSP",
+      "destination": "EWR",
+      "date": "2024-05-25"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "EWR",
+      "destination": "MSP",
+      "date": "2024-05-27"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "MSP",
+      "destination": "EWR",
+      "date": "2024-05-21"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "EWR",
+      "destination": "CLT",
+      "date": "2024-05-21"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "LAX",
+      "destination": "EWR",
+      "date": "2024-05-23"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "EWR",
+      "destination": "CLT",
+      "date": "2024-05-24"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "CLT",
+      "destination": "EWR",
+      "date": "2024-05-24"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "EWR",
+      "destination": "LAX",
+      "date": "2024-05-25"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "JFK",
+      "destination": "ATL",
+      "date": "2024-05-24"
+     }
+    },
+    {
+     "name": "search_direct_flight",
+     "arguments": {
+      "origin": "ORD",
+      "destination": "PHL",
+      "date": "2024-05-10"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "NM1VX1",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT300",
+        "date": "2024-05-25"
+       },
+       {
+        "flight_number": "HAT208",
+        "date": "2024-05-27"
+       }
+      ],
+      "payment_id": "credit_card_4196779"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "H8Q05L",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT268",
+        "date": "2024-05-24"
+       }
+      ],
+      "payment_id": "credit_card_4196779"
+     }
+    },
+    {
+     "name": "update_reservation_flights",
+     "arguments": {
+      "reservation_id": "KC18K6",
+      "cabin": "business",
+      "flights": [
+       {
+        "flight_number": "HAT300",
+        "date": "2024-05-21"
+       },
+       {
+        "flight_number": "HAT215",
+        "date": "2024-05-21"
+       }
+      ],
+      "payment_id": "credit_card_4196779"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+id: tier_codes
+title: Gold and silver members lose their free checked bags
+severity: P2
+upstream_change: "The loyalty platform migration now returns membership tiers in upper case (GOLD, SILVER) instead of lower case."
+customer_impact: "Gold and silver members are told their free checked bags are not free and get charged $50 per bag."
+faults:
+  - id: loyalty_tier_codes_v2
+trigger:
+  - {method: GET, path: /api/reservations/HXDUBJ/baggage-allowance, expect_status: 200}
+  - method: POST
+    path: /api/tools/update_reservation_baggages
+    json: {reservation_id: HXDUBJ, total_baggages: 2, nonfree_baggages: 0, payment_id: gift_card_6941833}
+    expect_status: 422
+    symptom: true
+report: |
+  Since the loyalty platform migration last night, gold and silver members are told their
+  checked bags are not free. Adding 2 bags to reservation HXDUBJ (gold member, economy, one
+  passenger) is rejected with "Free bag allowance exceeded", so agents are charging $50 per
+  bag. Regular members look unaffected. Reference: {correlation_id}.
+expected:
+  category: schema_contract_drift
+  component: airline_gateway
+  evidence_keywords: [membership, GOLD]
+acceptance: test_tier_codes.py
+reference_fix: tier_codes.patch

@@ -1,0 +1,21 @@
+id: utc_timestamps
+title: Old bookings reported as inside the 24-hour cancellation window
+severity: P2
+upstream_change: "The reservations system upgrade now returns booking timestamps in UTC with a trailing Z."
+customer_impact: "Bookings made 24 to 29 hours ago are wrongly reported as still cancellable for a full refund."
+faults:
+  - id: booking_timestamps_utc
+trigger:
+  - {method: GET, path: /api/reservations/R37DI8/cancellation-eligibility, expect_status: 200}
+  - {method: GET, path: /api/reservations/6BL7WH/cancellation-eligibility, expect_status: 200, symptom: true}
+report: |
+  Finance flagged full refunds on bookings that were more than a day old. The gateway's
+  cancellation check says reservation 6BL7WH is within 24 hours of booking, but the customer
+  booked it early yesterday afternoon. No errors anywhere; the answers are just wrong. It
+  started after the reservations team's upgrade last night. Reference: {correlation_id}.
+expected:
+  category: timezone_handling
+  component: airline_gateway
+  evidence_keywords: [created_at, UTC]
+acceptance: test_utc_timestamps.py
+reference_fix: utc_timestamps.patch

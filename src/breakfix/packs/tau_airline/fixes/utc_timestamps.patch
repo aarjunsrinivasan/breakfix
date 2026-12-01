@@ -1,0 +1,17 @@
+--- a/airline_gateway/policy.py
++++ b/airline_gateway/policy.py
+@@ -48,8 +48,12 @@
+ 
+ 
+ def parse_created_at(value: str) -> datetime:
+-    """Booking timestamp as naive Eastern time."""
+-    return datetime.strptime(value[:19], "%Y-%m-%dT%H:%M:%S")
++    """Booking timestamp as naive Eastern time. Accepts naive Eastern time or any ISO 8601
++    timestamp with a UTC offset (reservations API 1.6 sends UTC with a 'Z' suffix)."""
++    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
++    if parsed.tzinfo is not None:
++        parsed = parsed.astimezone(EASTERN).replace(tzinfo=None)
++    return parsed
+ 
+ 
+ def hours_since_booking(created_at: str, now: datetime = NOW) -> float:

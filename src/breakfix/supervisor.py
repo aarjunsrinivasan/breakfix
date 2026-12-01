@@ -85,7 +85,6 @@ def run_foreground(settings: Settings, specs: list[ServiceSpec]) -> int:
         **os.environ,
         "BREAKFIX_VAR_DIR": str(settings.var_dir),
         "BREAKFIX_LOG_STDOUT": "0",
-        "BFF_ENABLE_TEST_HOOKS": "true",
     }
     procs: list[tuple[ServiceSpec, subprocess.Popen[bytes]]] = []
     with ExitStack() as files:
@@ -93,7 +92,11 @@ def run_foreground(settings: Settings, specs: list[ServiceSpec]) -> int:
             for spec in specs:
                 out = files.enter_context((log_dir / f"{spec.name}.log").open("ab"))
                 proc = subprocess.Popen(
-                    spec.argv, stdout=out, stderr=out, env=env, start_new_session=True
+                    spec.argv,
+                    stdout=out,
+                    stderr=out,
+                    env={**env, **spec.env},
+                    start_new_session=True,
                 )
                 procs.append((spec, proc))
                 print(f"  starting {spec.name}", flush=True)
