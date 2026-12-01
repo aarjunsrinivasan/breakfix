@@ -12,3 +12,4 @@ __pycache__/
 # dashboard
 node_modules/
 dashboard/dist/
+*.local.md

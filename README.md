@@ -74,9 +74,18 @@ Dashboard ──SSE/REST──▶ Harness API ──▶ ScenarioRunner ───
    regression test and runs the suites. The commander submits a root-cause report.
 5. **Grade.** Deterministic rubric below plus the hidden tests.
 
-Three responders exist for every scenario: `live` (Claude agents), `scripted` (the known
-reference fix, free, proves the harness and the hidden tests work) and `noop` (do nothing,
-must fail).
+Five responders exist for every scenario:
+
+* `live`: the incident commander described above, a lead agent that decides who works next.
+* `pipeline`: the same specialist agents, but plain Python decides the order, reruns the
+  tests itself and sends failures back to the fixer (at most twice). No lead agent.
+* `solo`: one agent does the whole job. The baseline the team designs must beat.
+* `scripted`: applies the known reference fix. Free. Proves the harness and hidden tests work.
+* `noop`: does nothing and must fail.
+
+`live`, `pipeline` and `solo` exist to answer one question with data: does a lead agent
+earn its extra cost? In every mode breakfix also reruns the agents' own regression test
+(it must fail on the original code and pass on the fix). That result is reported, not scored.
 
 ## Quick start
 
@@ -129,25 +138,127 @@ reference fix (`tests/smoke/test_benchmark_validity.py`).
 
 Expect roughly $1–2 per live scenario.
 
-## Test your own app
+## Results: does a team of agents beat one agent?
 
-Everything domain-specific is a **scenario pack**. The harness, the agent runtime, the
-grader and the dashboard never import pack code. A pack needs five things
-([full guide](docs/writing-a-pack.md), smallest example: [`tests/fixtures/toy_pack/`](tests/fixtures/toy_pack/)):
+Same three airline breaks, three ways to organise the agents, two models. Each run started
+from a clean reset, switched on the same upstream change and confirmed the same customer
+symptom before any agent saw the ticket. Recorded 2026-12-01, one run per scenario.
 
-1. **Your app** and the backend it depends on, with an admin-only endpoint that switches on
-   realistic changes (a renamed field, a shorter token lifetime, a smaller page size).
-2. **Scenarios** (`scenarios/*.yaml`): which change to switch on, the requests that
-   reproduce the symptom, the ticket text, and two plain-language lines the dashboard shows.
-3. **Hidden tests** (`acceptance/`) that fail on the shipped code and pass once the bug is
-   fixed, plus one reference patch per scenario (`fixes/`) so the benchmark can check itself.
-4. **Specialist agents** (`agents.yaml`): a debugger with read-only tools for your domain,
-   with explicit allowlists. The commander, code-fixer and verifier come with the core.
-5. One **`ScenarioPack` subclass** (`pack.py`) wiring these together, registered under the
-   `breakfix.packs` entry point. Select it with `BREAKFIX_PACK=my_pack`.
+| Model | Design | Passed | Mean score | Total cost | Avg time | Avg tool calls | Fixer retries |
+|---|---|---|---|---|---|---|---|
+| Opus 5.5 | Lead agent (`live`) | 3/3 | 100 | $2.98 | 176 s | 47 | – |
+| Opus 5.5 | Fixed order (`pipeline`) | 3/3 | 100 | $2.07 | 122 s | 35 | 0 |
+| Opus 5.5 | One agent (`solo`) | 3/3 | 100 | **$1.35** | **92 s** | 27 | – |
+| Haiku 5.5 | Lead agent (`live`) | **3/3** | **100** | $0.19 | 286 s | 74 | – |
+| Haiku 5.5 | Fixed order (`pipeline`) | 3/3 | 96.7 | $0.19 | 274 s | 66 | 3 |
+| Haiku 5.5 | One agent (`solo`) | 2/3 | 88.3 | $0.07 | 92 s | 35 | – |
 
-Bundled packs: [`tau_airline`](src/breakfix/packs/tau_airline/README.md) (default) and
-[`sap_p2p`](src/breakfix/packs/sap_p2p/README.md).
+**Every one of the 18 runs fixed the bug.** All passed the hidden tests and kept the rest of
+the system working. All 18 regression tests the agents wrote were genuine: breakfix re-ran
+each one, and each failed on the original code and passed on the fix. The differences are
+in how well the agents *explained* the cause and what it cost:
+
+* **With a strong model, the simplest design wins.** On Opus all three designs scored 100.
+  One agent working alone was cheapest (55% less than the lead-agent team) and fastest.
+* **With a smaller model, structure starts to pay.** Haiku working alone fixed
+  `utc_timestamps` but named the wrong cause, so it failed that scenario. In the fixed-order
+  design, breakfix's own test runs sent two fixes back to the fixer, and both then passed.
+  The lead agent was the only perfect design on Haiku; it checks the debugger's diagnosis
+  against the code, where the fixed-order design copied a wrong component into its report
+  (−10 on `tier_codes`).
+* **The team costs time.** On Haiku the team designs took about 3x as long as one agent.
+
+What this does not show yet: three scenarios and one run each is a small sample, and
+these airline breaks are easy enough that every design could fix them. The SAP pack and
+repeated runs are next. Costs are as reported by the Claude Agent SDK.
+
+Reproduce: `breakfix eval --mode live|pipeline|solo`. For the Haiku rows set
+`BREAKFIX_MODEL=claude-haiku-5-5` for both `breakfix up` and `breakfix eval`: the debugger
+and tester are separate servers and read the model when they start. Each run's full record (every tool call, the diff, the test output) is
+in `var/runs/<run_id>/`.
+
+## Bring your own app
+
+You can point breakfix at your own app to find out whether AI agents can fix the kind of
+bug your team actually gets. You package your app as a **pack**. The airline pack is
+the example to copy: [`src/breakfix/packs/tau_airline/`](src/breakfix/packs/tau_airline/).
+
+### Is your app a fit?
+
+Your app is a good fit if all of these are true:
+
+* **It is a Python web app.** The agents prove their fix with pytest, and the hidden tests
+  import your app's code directly. The bundled apps use FastAPI, and breakfix's
+  logging and tracing helpers are written for FastAPI.
+* **It depends on another system you can imitate.** That could be a supplier's API, a
+  payments provider or an internal service. breakfix needs a stand-in for that system
+  that it can reset and change on command. It never touches your real one.
+* **You know of a bug your app would hit if that system changed.** For example, a field
+  gets renamed, prices switch to cents, timestamps switch to UTC, or a token expires
+  sooner. Every scenario needs one of these.
+
+### What you need
+
+| You need | In the airline pack | Effort |
+|---|---|---|
+| **Your app**, copied into the pack folder. Each run gives the agents their own copy to edit. | `airline_gateway/` | Copy it in |
+| **A fake version of the system your app depends on**, with two admin-only endpoints: one to reset its data and one to switch on a change. The agents never get the admin password. | `pss_mock/` (`/__reset`, `/__faults`; the changes are listed in `faults.py`) | Usually the biggest job |
+| **Logging and tracing in your app.** Add a few lines so every request carries a reference id (a *correlation id*) that shows up in the logs. That is how the agents link the customer's ticket to what happened. | `airline_gateway/app.py` calls `instrument_app`, `configure_logging` and `configure_tracing`; outgoing calls go through `traced_request` | About 10 lines |
+| **Read-only tools for the debugging agent**, so it can look up records in the fake system. This is a small MCP (Model Context Protocol) server. Leave personal data out. | `pss_mcp.py` | About 175 lines |
+| **One file per scenario**: which change to switch on, the requests that show the bug, the ticket text, and the right answer. | `scenarios/tier_codes.yaml` | Short YAML file |
+| **Hidden tests** that fail on your current code and pass once the bug is fixed. The agents never see them. Also your current tests, to check nothing else broke. | `acceptance/test_tier_codes.py`, `acceptance/test_smoke.py` | Like normal tests |
+| **Your own fix for each scenario**, as a patch. breakfix uses it to check that the hidden tests can actually be passed. | `fixes/tier_codes.patch` | Your fix as a diff |
+| **A `pack.py`** that ties it all together: where your app runs, how to start it and the fake system, how to reset and switch on changes, and the list of possible root causes the agents may pick from. | `pack.py` (`TauAirlinePack`, `AirlineAdmin`) | About 200 lines, including agent prompts |
+
+### What you bring at run time
+
+* An `ANTHROPIC_API_KEY`, or a Claude Code login. Budget about $1–2 per scenario on
+  Opus. Haiku costs a few cents.
+* Python 3.12+, [uv](https://docs.astral.sh/uv/) and Node.js (Node.js only for the
+  dashboard).
+* Docker, strongly recommended for live runs, because the agents run the tests they write
+  ([SECURITY.md](SECURITY.md)).
+
+### Steps, in order
+
+```bash
+# 1. Register your pack in pyproject.toml so breakfix can find it
+#    [project.entry-points."breakfix.packs"]
+#    my_pack = "my_pack.pack:MyPack"
+uv run breakfix packs                                   # your pack should be listed
+
+# 2. Start your app, the fake system and the agents
+BREAKFIX_PACK=my_pack uv run breakfix up
+
+# 3. In another shell, check the scenarios themselves (free, no AI)
+BREAKFIX_PACK=my_pack uv run breakfix eval --mode scripted         # your fixes must score 100
+BREAKFIX_PACK=my_pack uv run breakfix eval --mode noop --expect-fail  # doing nothing must fail
+
+# 4. Let the agents try
+BREAKFIX_PACK=my_pack uv run breakfix run <scenario>
+```
+
+If step 3 fails, the problem is the scenario, not the agents. Usually a hidden test
+already passes on the broken code, or your fix does not make it pass. Get step 3 green
+before you spend money on step 4. Copy
+[`tests/smoke/test_benchmark_validity.py`](tests/smoke/test_benchmark_validity.py) to run
+this check in CI.
+
+### What you get back
+
+For every run, `var/runs/<run_id>/` contains:
+
+* **The score out of 100** and why (`report.json`, `report.html`): did the agents name the
+  right cause, blame the right part of the system, cite the ticket, fix the bug, and keep
+  everything else working.
+* **The agents' patch and the regression test they wrote** (`workspace/`). breakfix
+  re-runs that test to check it fails on your original code and passes on the fix.
+* **Every step the agents took** (`events.jsonl`): each tool call, what it returned and
+  what it cost. The dashboard (`make dashboard`) plays it back.
+
+Full reference for each file: [docs/writing-a-pack.md](docs/writing-a-pack.md). The toy
+pack in [`tests/fixtures/toy_pack/`](tests/fixtures/toy_pack/) is the minimum that loads;
+it has no fake system or logging, so start from the airline pack instead.
 
 ## Configuration
 
@@ -182,7 +293,7 @@ src/breakfix/
   api.py cli.py supervisor.py demo.py (demo.py exports recorded runs for the static site)
 dashboard/     React + Vite (live SSE story view, or static replay with VITE_DEMO=1)
 demo/data/     recorded runs for the public demo
-docs/          overview.md (one-page pitch), writing-a-pack.md, ADRs
+docs/          overview.md (one-page pitch), SYSTEM_DESIGN.md, writing-a-pack.md, ADRs
 tests/         unit · contract · smoke (incl. benchmark validity) · live
 ```
 
